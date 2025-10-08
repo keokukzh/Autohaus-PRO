@@ -1,7 +1,15 @@
+// FIX: Defined and exported the 'Todo' interface and removed the circular dependency import.
 export interface Todo {
   id: string;
   text: string;
   completed: boolean;
+}
+
+export interface VehicleDocument {
+  id: string;
+  name: string;
+  content: string; // base64 data URL for images, raw text for txt
+  mimeType: string; // e.g., 'text/plain', 'image/jpeg'
 }
 
 export interface Vehicle {
@@ -21,6 +29,7 @@ export interface Vehicle {
   features: string[];
   color: string;
   todos?: Todo[];
+  documents?: VehicleDocument[];
 }
 
 export interface MarketListing {

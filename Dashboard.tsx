@@ -1,4 +1,5 @@
 
+
 import React, { useState } from 'react';
 import { useAppContext } from './context/AppContext';
 import StatsCard from './components/StatsCard';
@@ -10,12 +11,14 @@ import VehicleListItem from './components/VehicleListItem';
 import CampaignGeneratorModal from './components/CampaignGeneratorModal';
 import { type Vehicle } from './types';
 import { ListIcon, GridIcon, TableIcon, TileIcon, TagIcon, CheckCircleIcon, FolderArrowDownIcon } from './components/Icon'; 
-import AnalyticsModal from './components/AnalyticsModal';
 import AnalyticsPreview from './components/AnalyticsPreview';
 
 interface DashboardProps {
     onViewVehicle: (vehicle: Vehicle) => void;
+    onEditVehicle: (vehicle: Vehicle) => void;
+    onDeleteVehicle: (vehicle: Vehicle) => void;
     onOpenFolderImport: () => void;
+    onNavigateToAnalytics: () => void;
 }
 
 const ViewModeToggle: React.FC<{ viewMode: string, setViewMode: (mode: 'grid' | 'tile' | 'list') => void }> = ({ viewMode, setViewMode }) => {
@@ -28,11 +31,10 @@ const ViewModeToggle: React.FC<{ viewMode: string, setViewMode: (mode: 'grid' | 
     );
 };
 
-const Dashboard: React.FC<DashboardProps> = ({ onViewVehicle, onOpenFolderImport }) => {
+const Dashboard: React.FC<DashboardProps> = ({ onViewVehicle, onEditVehicle, onDeleteVehicle, onOpenFolderImport, onNavigateToAnalytics }) => {
     const { isLoading, filteredVehicles, stats } = useAppContext();
     const [viewMode, setViewMode] = useState<'grid' | 'tile' | 'list'>('grid');
     const [campaignVehicle, setCampaignVehicle] = useState<Vehicle | null>(null);
-    const [isAnalyticsModalOpen, setIsAnalyticsModalOpen] = useState(false);
 
     const renderVehicles = () => {
         if (filteredVehicles.length === 0) {
@@ -46,6 +48,8 @@ const Dashboard: React.FC<DashboardProps> = ({ onViewVehicle, onOpenFolderImport
 
         const vehicleProps = {
             onView: onViewVehicle,
+            onEdit: onEditVehicle,
+            onDelete: onDeleteVehicle,
             onStartCampaign: setCampaignVehicle,
         };
 
@@ -123,7 +127,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onViewVehicle, onOpenFolderImport
                     </div>
 
                     <div className="mb-8">
-                        {isLoading ? <AnalyticsPreviewSkeleton /> : <AnalyticsPreview onOpen={() => setIsAnalyticsModalOpen(true)} />}
+                        {isLoading ? <AnalyticsPreviewSkeleton /> : <AnalyticsPreview onNavigateToAnalytics={onNavigateToAnalytics} />}
                     </div>
 
                     <FilterControls />
@@ -149,10 +153,6 @@ const Dashboard: React.FC<DashboardProps> = ({ onViewVehicle, onOpenFolderImport
                 isOpen={!!campaignVehicle}
                 onClose={() => setCampaignVehicle(null)}
                 vehicle={campaignVehicle}
-            />
-            <AnalyticsModal 
-                isOpen={isAnalyticsModalOpen}
-                onClose={() => setIsAnalyticsModalOpen(false)}
             />
         </>
     );

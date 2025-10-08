@@ -4,6 +4,7 @@ import { generateSocialMediaCampaign, generateSocialImage } from '../services/ge
 import { UI_STRINGS } from '../constants';
 import { MegaphoneIcon, SparklesIcon, PhotoIcon } from './Icon';
 import { useToast } from './ToastProvider';
+import { Textarea } from './ui/Textarea';
 
 interface CampaignGeneratorModalProps {
   isOpen: boolean;
@@ -189,7 +190,7 @@ const CampaignGeneratorModal: React.FC<CampaignGeneratorModalProps> = ({ isOpen,
                             )}
                         </div>
                         <div className="space-y-2">
-                            <textarea value={imagePrompt} onChange={(e) => setImagePrompt(e.target.value)} rows={2} placeholder={UI_STRINGS.IMAGE_PROMPT_PLACEHOLDER} className="w-full p-2 border rounded-md bg-secondary focus:ring-2 focus:ring-primary/50 focus:border-primary focus:bg-white transition-all duration-200" />
+                            <Textarea value={imagePrompt} onChange={(e) => setImagePrompt(e.target.value)} rows={2} placeholder={UI_STRINGS.IMAGE_PROMPT_PLACEHOLDER} className="focus:bg-white" />
                             <button onClick={handleGenerateImage} disabled={isGeneratingImage || isLoading} className="w-full bg-blue-100 text-blue-600 font-semibold py-2 px-4 rounded-lg hover:bg-blue-200 transition-colors flex items-center justify-center space-x-2 disabled:opacity-60">
                                 <SparklesIcon className={`w-5 h-5 ${isGeneratingImage ? 'animate-spin' : ''}`} />
                                 <span>{isGeneratingImage ? UI_STRINGS.GENERATING : UI_STRINGS.GENERATE_POST_IMAGE}</span>

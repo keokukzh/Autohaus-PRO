@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Bar, Pie } from 'react-chartjs-2';
+import { Bar, Line } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -9,9 +9,13 @@ import {
   Tooltip,
   Legend,
   ArcElement,
+  PointElement,
+  LineElement,
+  Filler,
 } from 'chart.js';
 import { useAppContext } from '../context/AppContext';
 import { type Vehicle } from '../types';
+import { Card } from './ui/tremor';
 
 ChartJS.register(
   CategoryScale,
@@ -20,7 +24,10 @@ ChartJS.register(
   Title,
   Tooltip,
   Legend,
-  ArcElement
+  ArcElement,
+  PointElement,
+  LineElement,
+  Filler
 );
 
 const aggregateData = (vehicles: Vehicle[], key: keyof Vehicle) => {
@@ -39,7 +46,6 @@ export const Charts: React.FC = () => {
 
   const brandData = useMemo(() => {
     const data = aggregateData(filteredVehicles, 'make');
-    // FIX: Explicitly cast to Number to prevent potential type errors during sorting.
     const sortedBrands = Object.entries(data).sort((a, b) => Number(b[1]) - Number(a[1]));
     return {
       labels: sortedBrands.map(item => item[0]),
@@ -50,6 +56,7 @@ export const Charts: React.FC = () => {
           backgroundColor: 'rgba(59, 130, 246, 0.7)',
           borderColor: 'rgba(59, 130, 246, 1)',
           borderWidth: 1,
+          borderRadius: 4,
         },
       ],
     };
@@ -57,34 +64,66 @@ export const Charts: React.FC = () => {
   
   const fuelTypeData = useMemo(() => {
     const data = aggregateData(filteredVehicles, 'fuelType');
-    // FIX: Explicitly cast to Number to prevent potential type errors during sorting.
     const sortedData = Object.entries(data).sort((a,b) => Number(b[1]) - Number(a[1]));
     return {
         labels: sortedData.map(d => d[0]),
         datasets: [
             {
+                label: 'Anzahl Fahrzeuge',
                 data: sortedData.map(d => d[1]),
-                backgroundColor: [
-                    '#3b82f6', // blue-500
-                    '#10b981', // emerald-500
-                    '#f97316', // orange-500
-                    '#ef4444', // red-500
-                ],
-                borderColor: '#ffffff',
-                borderWidth: 2,
+                backgroundColor: 'rgba(249, 115, 22, 0.7)',
+                borderColor: 'rgba(249, 115, 22, 1)',
+                borderWidth: 1,
+                borderRadius: 4,
             }
         ]
     }
   }, [filteredVehicles]);
   
-  const barOptions = {
+   const priceTrendData = useMemo(() => {
+    if (filteredVehicles.length === 0) {
+      return { labels: [], datasets: [] };
+    }
+
+    const pricesByYear = filteredVehicles.reduce((acc, vehicle) => {
+      const year = vehicle.year;
+      if (!acc[year]) {
+        acc[year] = { total: 0, count: 0 };
+      }
+      acc[year].total += vehicle.price;
+      acc[year].count += 1;
+      return acc;
+    }, {} as Record<number, { total: number; count: number }>);
+
+    const sortedYears = Object.keys(pricesByYear).map(Number).sort((a, b) => a - b);
+    
+    const averagePrices = sortedYears.map(year => Math.round(pricesByYear[year].total / pricesByYear[year].count));
+
+    return {
+      labels: sortedYears,
+      datasets: [
+        {
+          label: 'Durchschnittspreis (CHF)',
+          data: averagePrices,
+          fill: true,
+          backgroundColor: 'rgba(16, 185, 129, 0.2)',
+          borderColor: 'rgba(16, 185, 129, 1)',
+          tension: 0.2,
+          pointBackgroundColor: 'rgba(16, 185, 129, 1)',
+          pointBorderColor: '#fff',
+          pointHoverRadius: 7,
+        },
+      ],
+    };
+  }, [filteredVehicles]);
+  
+  const baseBarOptions = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
       legend: { display: false },
       title: {
         display: true,
-        text: 'Fahrzeuge pro Marke',
         font: { size: 16, weight: '600' },
         color: '#1c1c1e',
         padding: { bottom: 20 }
@@ -96,41 +135,65 @@ export const Charts: React.FC = () => {
             ticks: {
                 stepSize: 1
             }
+        },
+        x: {
+            grid: {
+                display: false,
+            }
         }
     }
   };
-
-  const pieOptions = {
+  
+  const lineOptions = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
-      legend: { position: 'right' as const },
+      legend: { display: false },
       title: {
         display: true,
-        text: 'Verteilung Treibstoffart',
+        text: 'Preis-Entwicklung nach Jahrgang',
         font: { size: 16, weight: '600' },
         color: '#1c1c1e',
         padding: { bottom: 20 }
       },
     },
+    scales: {
+      y: {
+        ticks: {
+          callback: (value: string | number) => `CHF ${Number(value).toLocaleString('de-CH')}`
+        }
+      }
+    }
   };
 
   if (filteredVehicles.length === 0) {
-    return null; // Don't show charts if there is no data
+     return (
+        <Card className="text-center py-16">
+            <h3 className="text-lg font-medium text-text-primary">Keine Daten für die Analyse</h3>
+            <p className="mt-1 text-sm text-text-secondary">Die Diagramme werden angezeigt, sobald Fahrzeuge vorhanden sind, die den Filtern entsprechen.</p>
+        </Card>
+    );
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 mb-8">
-        <div className="lg:col-span-3 bg-card p-6 rounded-xl shadow-sm border border-gray-200/80">
+    <div className="space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card className="p-4 sm:p-6">
+                <div className="h-80">
+                    <Bar options={{...baseBarOptions, plugins: {...baseBarOptions.plugins, title: {...baseBarOptions.plugins.title, text: 'Fahrzeuge pro Marke'}}}} data={brandData} />
+                </div>
+            </Card>
+            <Card className="p-4 sm:p-6">
+                 <div className="h-80">
+                    <Bar options={{...baseBarOptions, plugins: {...baseBarOptions.plugins, title: {...baseBarOptions.plugins.title, text: 'Verteilung Treibstoffart'}}}} data={fuelTypeData} />
+                </div>
+            </Card>
+        </div>
+         <Card className="p-4 sm:p-6">
             <div className="h-80">
-                <Bar options={barOptions} data={brandData} />
+                <Line options={lineOptions} data={priceTrendData} />
             </div>
-        </div>
-        <div className="lg:col-span-2 bg-card p-6 rounded-xl shadow-sm border border-gray-200/80">
-             <div className="h-80">
-                <Pie options={pieOptions} data={fuelTypeData} />
-            </div>
-        </div>
+        </Card>
     </div>
   );
 };

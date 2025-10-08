@@ -4,10 +4,10 @@ import { ChartPieIcon, TagIcon } from './Icon';
 import { type Vehicle } from '../types';
 
 interface AnalyticsPreviewProps {
-    onOpen: () => void;
+    onNavigateToAnalytics: () => void;
 }
 
-const AnalyticsPreview: React.FC<AnalyticsPreviewProps> = ({ onOpen }) => {
+const AnalyticsPreview: React.FC<AnalyticsPreviewProps> = ({ onNavigateToAnalytics }) => {
     const { filteredVehicles, stats } = useAppContext();
 
     const topBrand = useMemo(() => {
@@ -34,7 +34,7 @@ const AnalyticsPreview: React.FC<AnalyticsPreviewProps> = ({ onOpen }) => {
 
     return (
         <div 
-            onClick={onOpen}
+            onClick={onNavigateToAnalytics}
             className="bg-card p-6 rounded-xl shadow-sm border border-gray-200/80 cursor-pointer group transition-all duration-300 hover:shadow-lg hover:border-primary/50 hover:-translate-y-1"
         >
             <div className="flex justify-between items-center mb-4">

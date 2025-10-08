@@ -7,6 +7,9 @@ import { getMarketDataWithGoogleSearch } from './services/geminiService';
 import { SparklesIcon, SearchIcon, TagIcon } from './components/Icon';
 import PurchaseInquiryModal from './components/PurchaseInquiryModal';
 import { MarketListingSkeleton } from './components/SkeletonLoader';
+import { Select } from './components/ui/Select';
+import { Input } from './components/ui/Input';
+import { Label } from './components/ui/Label';
 
 const PriceCheck: React.FC = () => {
     const initialFilters = {
@@ -91,36 +94,36 @@ const PriceCheck: React.FC = () => {
                 <div className="mt-8 bg-card p-6 rounded-2xl shadow-lg border border-gray-200/80">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
                         <FormField label={UI_STRINGS.MAKE}>
-                            <select name="make" value={filters.make} onChange={handleMakeChange} className="form-input">
+                            <Select name="make" value={filters.make} onChange={handleMakeChange}>
                                 <option value="">Marke wählen...</option>
                                 {CAR_BRANDS_SWISS.map(b => <option key={b.name} value={b.name}>{b.name}</option>)}
-                            </select>
+                            </Select>
                         </FormField>
                         <FormField label={UI_STRINGS.MODEL}>
-                            <select name="model" value={filters.model} onChange={handleChange} disabled={!filters.make} className="form-input">
+                            <Select name="model" value={filters.model} onChange={handleChange} disabled={!filters.make}>
                                 <option value="">Modell wählen...</option>
                                 {modelsForSelectedMake.map(m => <option key={m} value={m}>{m}</option>)}
-                            </select>
+                            </Select>
                         </FormField>
                          <FormField label={UI_STRINGS.YEAR}>
-                            <select name="year" value={filters.year} onChange={handleChange} className="form-input">
+                            <Select name="year" value={filters.year} onChange={handleChange}>
                                 {YEARS_RANGE.map(y => <option key={y} value={y}>{y}</option>)}
-                            </select>
+                            </Select>
                         </FormField>
                         <FormField label={UI_STRINGS.FUEL}>
-                            <select name="fuelType" value={filters.fuelType} onChange={handleChange} className="form-input">
+                            <Select name="fuelType" value={filters.fuelType} onChange={handleChange}>
                                 <option value="">Alle</option>
                                 {FUEL_TYPE_OPTIONS.map(f => <option key={f} value={f}>{f}</option>)}
-                            </select>
+                            </Select>
                         </FormField>
                         <FormField label={UI_STRINGS.TRANSMISSION}>
-                            <select name="transmission" value={filters.transmission} onChange={handleChange} className="form-input">
+                            <Select name="transmission" value={filters.transmission} onChange={handleChange}>
                                 <option value="">Alle</option>
                                 {TRANSMISSION_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
-                            </select>
+                            </Select>
                         </FormField>
                         <FormField label={UI_STRINGS.MILEAGE}>
-                            <input type="number" name="mileage" value={filters.mileage} onChange={handleChange} className="form-input" placeholder="z.B. 50000" />
+                            <Input type="number" name="mileage" value={filters.mileage} onChange={handleChange} placeholder="z.B. 50000" />
                         </FormField>
                         
                     </div>
@@ -192,7 +195,7 @@ const PriceCheck: React.FC = () => {
 
 const FormField: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
     <div>
-        <label className="block text-sm font-medium text-text-secondary mb-1">{label}</label>
+        <Label>{label}</Label>
         {children}
     </div>
 );

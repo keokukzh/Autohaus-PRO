@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { type Vehicle } from '../types';
 import { FolderArrowDownIcon, SparklesIcon } from './Icon';
 import { useAppContext } from '../context/AppContext';
 import { extractVehicleDataFromText } from '../services/geminiService';
 import { useToast } from './ToastProvider';
+import { Checkbox } from './ui/Checkbox';
 
 interface FolderImportModalProps {
   isOpen: boolean;
@@ -34,6 +35,7 @@ const FolderImportModal: React.FC<FolderImportModalProps> = ({ isOpen, onClose }
   const [previews, setPreviews] = useState<ImportedVehiclePreview[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [processingStatus, setProcessingStatus] = useState('');
+  const directoryInputRef = useRef<HTMLInputElement>(null);
 
   const handleClose = () => {
     setIsAnimatingOut(true);
@@ -44,56 +46,62 @@ const FolderImportModal: React.FC<FolderImportModalProps> = ({ isOpen, onClose }
     }, 200);
   };
   
-  const handleDirectorySelection = async () => {
-      if (!('showDirectoryPicker' in window)) {
-          addToast('Ihr Browser unterstützt diese Funktion nicht.', 'error');
+  const handleDirectoryFilesSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const files = event.target.files;
+      if (!files || files.length === 0) {
           return;
       }
 
       try {
-          const dirHandle = await (window as any).showDirectoryPicker();
           setIsLoading(true);
           setPreviews([]);
           setProcessingStatus('Lese Ordnerstruktur...');
 
-          const vehicleFolders: ImportedVehiclePreview[] = [];
-          for await (const entry of dirHandle.values()) {
-              if (entry.kind === 'directory') {
-                   vehicleFolders.push({
-                       previewId: entry.name,
-                       folderName: entry.name,
-                       isSelected: true,
-                       isProcessed: false,
-                   });
+          // Group files by their parent directory using webkitRelativePath
+          const folders = Array.from(files).reduce((acc, file) => {
+              const pathParts = (file as any).webkitRelativePath.split('/');
+              if (pathParts.length > 1) {
+                  const folderName = pathParts[0];
+                  if (!acc[folderName]) {
+                      acc[folderName] = [];
+                  }
+                  acc[folderName].push(file);
               }
-          }
+              return acc;
+          }, {} as Record<string, File[]>);
+
+          const vehicleFolders: ImportedVehiclePreview[] = Object.keys(folders).map(name => ({
+              previewId: name,
+              folderName: name,
+              isSelected: true,
+              isProcessed: false,
+          }));
+
           setPreviews(vehicleFolders);
           
           for (let i = 0; i < vehicleFolders.length; i++) {
-              setProcessingStatus(`Analysiere Fahrzeug ${i+1}/${vehicleFolders.length}: ${vehicleFolders[i].folderName}`);
-              const folderHandle = await dirHandle.getDirectoryHandle(vehicleFolders[i].folderName);
+              const folderName = vehicleFolders[i].folderName;
+              setProcessingStatus(`Analysiere Fahrzeug ${i + 1}/${vehicleFolders.length}: ${folderName}`);
               
+              const filesInFolder = folders[folderName];
               let descriptionText = '';
               let imageFile: File | null = null;
               
-              for await (const fileEntry of folderHandle.values()) {
-                  if (fileEntry.kind === 'file') {
-                      const file = await fileEntry.getFile();
-                      if ((file.type.startsWith('image/')) && !imageFile) {
-                          imageFile = file;
-                      } else if (file.name.toLowerCase().includes('info.txt')) {
-                          descriptionText = await file.text();
-                      }
+              for (const file of filesInFolder) {
+                  if (file.type.startsWith('image/') && !imageFile) {
+                      imageFile = file;
+                  } else if (file.name.toLowerCase().includes('info.txt')) {
+                      descriptionText = await file.text();
                   }
               }
 
               const imageObjectURL = imageFile ? URL.createObjectURL(imageFile) : undefined;
               const imageUrl = imageFile ? await fileToDataURL(imageFile) : '';
 
-              const aiData = await extractVehicleDataFromText(descriptionText, vehicleFolders[i].folderName);
+              const aiData = await extractVehicleDataFromText(descriptionText, folderName);
               
               setPreviews(prev => prev.map(p => 
-                  p.previewId === vehicleFolders[i].previewId 
+                  p.previewId === folderName 
                   ? { 
                       ...p, 
                       ...aiData,
@@ -108,14 +116,17 @@ const FolderImportModal: React.FC<FolderImportModalProps> = ({ isOpen, onClose }
           setProcessingStatus('Analyse abgeschlossen.');
           
       } catch (error) {
-          if (!(error instanceof DOMException && error.name === 'AbortError')) {
-              console.error('Error selecting directory:', error);
-              addToast('Fehler beim Lesen des Ordners.', 'error');
-          }
+          console.error('Error processing directory:', error);
+          addToast('Fehler beim Verarbeiten des Ordners.', 'error');
       } finally {
           setIsLoading(false);
+          // Reset file input to allow selecting the same folder again
+          if (event.target) {
+            event.target.value = '';
+          }
       }
   };
+
 
   const handleToggleSelection = (previewId: string) => {
       setPreviews(prev => prev.map(p => p.previewId === previewId ? {...p, isSelected: !p.isSelected} : p));
@@ -125,7 +136,6 @@ const FolderImportModal: React.FC<FolderImportModalProps> = ({ isOpen, onClose }
       const vehiclesToImport: Omit<Vehicle, 'id'>[] = previews
           .filter(p => p.isSelected && p.isProcessed)
           .map(p => {
-              // FIX: Replaced object rest spread with explicit property mapping to avoid incorrect type inference by TypeScript.
               return {
                   make: p.make || 'Unbekannt',
                   model: p.model || p.folderName,
@@ -165,18 +175,25 @@ const FolderImportModal: React.FC<FolderImportModalProps> = ({ isOpen, onClose }
                 {previews.length === 0 ? (
                     <div className="text-center flex flex-col items-center justify-center h-full">
                         <FolderArrowDownIcon className="w-16 h-16 text-gray-300 mb-4"/>
-                        <button onClick={handleDirectorySelection} disabled={isLoading} className="bg-primary text-white font-semibold py-3 px-6 rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-60 shadow-lg hover:shadow-primary/40 flex items-center gap-2">
+                        <button onClick={() => directoryInputRef.current?.click()} disabled={isLoading} className="bg-primary text-white font-semibold py-3 px-6 rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-60 shadow-lg hover:shadow-primary/40 flex items-center gap-2">
                              {isLoading ? (
                                 <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
                              ) : 'Ordner auswählen'}
                         </button>
+                        <input
+                            type="file"
+                            ref={directoryInputRef}
+                            onChange={handleDirectoryFilesSelected}
+                            className="hidden"
+                            {...{ webkitdirectory: "", directory: "" }}
+                        />
                         {isLoading && <p className="mt-4 text-text-secondary animate-pulse">{processingStatus}</p>}
                     </div>
                 ) : (
                     <div className="space-y-3">
                         {previews.map(p => (
                              <div key={p.previewId} className={`p-3 rounded-lg border flex items-center gap-4 transition-all ${p.isSelected ? 'bg-primary/10 border-primary/30' : 'bg-secondary'}`}>
-                                <input type="checkbox" checked={p.isSelected} onChange={() => handleToggleSelection(p.previewId)} className="form-checkbox h-5 w-5 text-primary rounded border-gray-300 focus:ring-primary"/>
+                                <Checkbox checked={p.isSelected} onChange={() => handleToggleSelection(p.previewId)} className="h-5 w-5"/>
                                 <img src={p.imageObjectURL} alt={p.folderName} className="w-24 h-16 object-cover rounded-md bg-gray-200"/>
                                 <div className="flex-grow">
                                     <p className="font-bold text-text-primary">{p.isProcessed ? (p.title || p.folderName) : p.folderName}</p>

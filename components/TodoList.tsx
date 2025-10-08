@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { type Vehicle, type Todo } from '../types';
 import { ClipboardDocumentListIcon, PlusCircleIcon, TrashIcon } from './Icon';
+import { Checkbox } from './ui/Checkbox';
+import { Input } from './ui/Input';
 
 interface TodoListProps {
     vehicle: Vehicle;
@@ -51,12 +53,11 @@ const TodoList: React.FC<TodoListProps> = ({ vehicle, onUpdateVehicle }) => {
                 ) : (
                     todos.map(todo => (
                         <div key={todo.id} className="flex items-center justify-between bg-card p-2 rounded-md group">
-                            <div className="flex items-center gap-2 cursor-pointer" onClick={() => handleToggleTodo(todo.id)}>
-                                <input
-                                    type="checkbox"
+                            <div className="flex items-center gap-3 cursor-pointer" onClick={() => handleToggleTodo(todo.id)}>
+                                <Checkbox
                                     checked={todo.completed}
                                     readOnly
-                                    className="w-5 h-5 text-primary rounded border-gray-300 focus:ring-primary/50"
+                                    className="w-5 h-5"
                                 />
                                 <span className={`text-sm ${todo.completed ? 'line-through text-text-secondary' : 'text-text-primary'}`}>
                                     {todo.text}
@@ -74,13 +75,13 @@ const TodoList: React.FC<TodoListProps> = ({ vehicle, onUpdateVehicle }) => {
             </div>
 
             <div className="mt-4 pt-4 border-t flex items-center gap-2">
-                <input
+                <Input
                     type="text"
                     value={newTodoText}
                     onChange={(e) => setNewTodoText(e.target.value)}
                     onKeyPress={(e) => e.key === 'Enter' && handleAddTodo()}
                     placeholder="Neue Aufgabe hinzufügen..."
-                    className="flex-grow bg-white border border-gray-300 rounded-md py-1.5 px-3 text-sm focus:ring-primary focus:border-primary"
+                    className="flex-grow bg-white text-sm h-9"
                 />
                 <button
                     onClick={handleAddTodo}

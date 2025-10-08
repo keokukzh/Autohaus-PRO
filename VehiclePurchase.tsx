@@ -1,10 +1,15 @@
-import React, { useState, useMemo, useCallback } from 'react';
-import { CAR_BRANDS_SWISS, UI_STRINGS, YEARS_RANGE, FUEL_TYPE_OPTIONS, TRANSMISSION_OPTIONS, MILEAGE_OPTIONS } from './constants';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { CAR_BRANDS_SWISS, UI_STRINGS, YEARS_RANGE, FUEL_TYPE_OPTIONS, TRANSMISSION_OPTIONS } from './constants';
 import { type MarketListing, type SearchSource } from './types';
-import { getMarketDataWithGoogleSearch, getSearchParamsFromQuery } from './services/geminiService';
+import { getMarketDataWithGoogleSearch, getSearchParamsFromQuery, generatePurchaseInsights } from './services/geminiService';
 import { SparklesIcon, SearchIcon, TagIcon } from './components/Icon';
 import PurchaseInquiryModal from './components/PurchaseInquiryModal';
 import { MarketListingSkeleton } from './components/SkeletonLoader';
+import { Label } from './components/ui/Label';
+import { Input } from './components/ui/Input';
+import { Select } from './components/ui/Select';
+import { Textarea } from './components/ui/Textarea';
+import { cn } from './lib/utils';
 
 interface SearchFilters {
     make: string;
@@ -29,10 +34,19 @@ const VehiclePurchase: React.FC = () => {
     const [error, setError] = useState<string | null>(null);
     const [results, setResults] = useState<{ listings: MarketListing[], sources: SearchSource[] } | null>(null);
     const [modalListing, setModalListing] = useState<MarketListing | null>(null);
+    const [aiInsight, setAiInsight] = useState<string | null>(null);
+    const [highlightedFields, setHighlightedFields] = useState<Set<string>>(new Set());
     
     const modelsForSelectedMake = useMemo(() => {
         return CAR_BRANDS_SWISS.find(b => b.name === filters.make)?.models || [];
     }, [filters.make]);
+
+    useEffect(() => {
+        if (highlightedFields.size > 0) {
+            const timer = setTimeout(() => setHighlightedFields(new Set()), 2000);
+            return () => clearTimeout(timer);
+        }
+    }, [highlightedFields]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         setFilters(prev => ({ ...prev, [e.target.name]: e.target.value }));
@@ -43,8 +57,9 @@ const VehiclePurchase: React.FC = () => {
     };
 
     const handleSearch = useCallback(async (currentFilters: SearchFilters) => {
-        if (!currentFilters.make && !currentFilters.model && !naturalQuery) {
-            setError("Bitte füllen Sie die Suchkriterien aus oder verwenden Sie den KI-Assistenten.");
+        const hasFilters = Object.values(currentFilters).some(v => v !== '');
+        if (!hasFilters) {
+            setError("Bitte füllen Sie die Suchkriterien aus.");
             return;
         }
         
@@ -69,7 +84,7 @@ const VehiclePurchase: React.FC = () => {
         } finally {
             setIsLoading(false);
         }
-    }, [naturalQuery]);
+    }, []);
 
     const handleAiAssist = async () => {
         if (!naturalQuery) {
@@ -78,12 +93,21 @@ const VehiclePurchase: React.FC = () => {
         }
         setIsParsingQuery(true);
         setError(null);
+        setAiInsight(null);
+        setResults(null);
         try {
-            const params = await getSearchParamsFromQuery(naturalQuery);
+            const [params, insight] = await Promise.all([
+                getSearchParamsFromQuery(naturalQuery),
+                generatePurchaseInsights(naturalQuery)
+            ]);
+            
             const newFilters = { ...initialFilters, ...params };
             setFilters(newFilters);
-            // Automatically trigger search with new filters
-            handleSearch(newFilters);
+            setAiInsight(insight);
+
+            const newHighlighted = new Set(Object.keys(params));
+            setHighlightedFields(newHighlighted);
+            
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Ein unbekannter Fehler ist aufgetreten.');
         } finally {
@@ -104,15 +128,15 @@ const VehiclePurchase: React.FC = () => {
                     <p className="mt-3 text-lg text-text-secondary">{UI_STRINGS.PURCHASE_SUBHEADING}</p>
                 </div>
                 
-                {/* AI Assistant */}
-                <div className="mt-8 max-w-3xl mx-auto">
-                    <div className="relative">
-                        <textarea
+                <div className="mt-8 bg-card p-6 rounded-2xl shadow-lg border border-gray-200/80">
+                    <h2 className="text-xl font-bold text-text-primary mb-4">Ankauf-Assistent</h2>
+                    <div className="relative mb-6">
+                        <Textarea
                             value={naturalQuery}
                             onChange={(e) => setNaturalQuery(e.target.value)}
                             placeholder={UI_STRINGS.AI_ASSISTANT_PLACEHOLDER}
-                            className="w-full p-4 pr-32 border rounded-xl bg-card shadow-sm focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200"
-                            rows={2}
+                            className="w-full p-4 pr-36 border rounded-xl bg-secondary focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200"
+                            rows={3}
                         />
                         <button
                             onClick={handleAiAssist}
@@ -120,50 +144,46 @@ const VehiclePurchase: React.FC = () => {
                             className="absolute right-3 top-1/2 -translate-y-1/2 bg-primary text-white font-semibold py-2 px-3 rounded-lg hover:bg-primary/90 transition-colors flex items-center justify-center space-x-2 disabled:opacity-60"
                         >
                             <SparklesIcon className={`w-5 h-5 ${isParsingQuery ? 'animate-spin' : ''}`} />
-                            <span className="hidden sm:inline">{UI_STRINGS.AI_ASSISTANT_BUTTON}</span>
+                            <span className="hidden sm:inline">Filter anwenden</span>
                         </button>
                     </div>
-                </div>
-
-                {/* Advanced Filters & Search */}
-                <div className="mt-8 bg-card p-6 rounded-2xl shadow-lg border border-gray-200/80">
-                    <h2 className="text-xl font-bold text-text-primary mb-4">{UI_STRINGS.ADVANCED_SEARCH}</h2>
+                    
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 items-end">
-                        <FormField label={UI_STRINGS.MAKE}>
-                            <select name="make" value={filters.make} onChange={handleMakeChange} className="form-input">
+                        <FormField label={UI_STRINGS.MAKE} isHighlighted={highlightedFields.has('make')}>
+                            <Select name="make" value={filters.make} onChange={handleMakeChange}>
                                 <option value="">Alle Marken</option>
                                 {CAR_BRANDS_SWISS.map(b => <option key={b.name} value={b.name}>{b.name}</option>)}
-                            </select>
+                            </Select>
                         </FormField>
-                        <FormField label={UI_STRINGS.MODEL}>
-                            <select name="model" value={filters.model} onChange={handleChange} disabled={!filters.make} className="form-input">
+                        <FormField label={UI_STRINGS.MODEL} isHighlighted={highlightedFields.has('model')}>
+                            <Select name="model" value={filters.model} onChange={handleChange} disabled={!filters.make}>
                                 <option value="">Alle Modelle</option>
                                 {modelsForSelectedMake.map(m => <option key={m} value={m}>{m}</option>)}
-                            </select>
+                            </Select>
                         </FormField>
-                         <FormField label={UI_STRINGS.YEAR}>
-                            <select name="year" value={filters.year} onChange={handleChange} className="form-input">
-                                <option value="">Alle</option>
+                         <FormField label={UI_STRINGS.YEAR} isHighlighted={highlightedFields.has('year')}>
+                            <Select name="year" value={filters.year} onChange={handleChange}>
+                                <option value="">Max. Jahrgang</option>
                                 {YEARS_RANGE.map(y => <option key={y} value={y}>{y}</option>)}
-                            </select>
+                            </Select>
                         </FormField>
-                        <FormField label={UI_STRINGS.FUEL}>
-                            <select name="fuelType" value={filters.fuelType} onChange={handleChange} className="form-input">
+                        <FormField label={UI_STRINGS.FUEL} isHighlighted={highlightedFields.has('fuelType')}>
+                            <Select name="fuelType" value={filters.fuelType} onChange={handleChange}>
                                 <option value="">Alle</option>
                                 {FUEL_TYPE_OPTIONS.map(f => <option key={f} value={f}>{f}</option>)}
-                            </select>
+                            </Select>
                         </FormField>
-                        <FormField label={UI_STRINGS.TRANSMISSION}>
-                            <select name="transmission" value={filters.transmission} onChange={handleChange} className="form-input">
+                        <FormField label={UI_STRINGS.TRANSMISSION} isHighlighted={highlightedFields.has('transmission')}>
+                            <Select name="transmission" value={filters.transmission} onChange={handleChange}>
                                 <option value="">Alle</option>
                                 {TRANSMISSION_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
-                            </select>
+                            </Select>
                         </FormField>
-                         <FormField label="Max. Preis (CHF)">
-                            <input type="number" name="price" value={filters.price} onChange={handleChange} className="form-input" placeholder="z.B. 50000" />
+                         <FormField label="Max. Preis (CHF)" isHighlighted={highlightedFields.has('price')}>
+                            <Input type="number" name="price" value={filters.price} onChange={handleChange} placeholder="z.B. 50000" />
                         </FormField>
-                        <FormField label="Max. KM-Stand">
-                            <input type="number" name="mileage" value={filters.mileage} onChange={handleChange} className="form-input" placeholder="z.B. 100000" />
+                        <FormField label="Max. KM-Stand" isHighlighted={highlightedFields.has('mileage')}>
+                            <Input type="number" name="mileage" value={filters.mileage} onChange={handleChange} placeholder="z.B. 100000" />
                         </FormField>
                          <div className="col-span-full lg:col-span-1">
                             <button onClick={() => handleSearch(filters)} disabled={isLoading || isParsingQuery} className="w-full flex items-center justify-center gap-2 bg-primary text-white font-bold py-3 px-6 rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-60 shadow-lg hover:shadow-primary/40">
@@ -181,14 +201,17 @@ const VehiclePurchase: React.FC = () => {
                 {error && <div className="mt-6 bg-red-100 text-red-700 p-4 rounded-lg text-center max-w-4xl mx-auto">{error}</div>}
 
                 <div className="mt-10">
+                     {aiInsight && <AiInsightBox text={aiInsight} />}
+
                      {isLoading && (
-                        <div className="space-y-4 max-w-4xl mx-auto">
+                        <div className="space-y-4 max-w-4xl mx-auto mt-8">
                             <h2 className="text-2xl font-bold text-text-primary text-center animate-pulse">Suche Angebote...</h2>
                             {Array.from({ length: 3 }).map((_, i) => <MarketListingSkeleton key={i} />)}
                         </div>
                      )}
+
                      {results && (
-                        <div className="max-w-4xl mx-auto">
+                        <div className="max-w-4xl mx-auto mt-8">
                              <h2 className="text-2xl font-bold text-text-primary mb-6">{UI_STRINGS.SEARCH_RESULTS} ({results.listings.length} gefunden)</h2>
                              {results.listings.length > 0 ? (
                                 <div className="space-y-4">
@@ -228,11 +251,22 @@ const VehiclePurchase: React.FC = () => {
 };
 
 
-const FormField: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-    <div>
-        <label className="block text-sm font-medium text-text-secondary mb-1">{label}</label>
+const FormField: React.FC<{ label: string; children: React.ReactNode, isHighlighted?: boolean }> = ({ label, children, isHighlighted }) => (
+    <div className={cn('transition-all duration-300', isHighlighted && 'animate-highlight rounded-lg p-1 -m-1')}>
+        <Label>{label}</Label>
         {children}
     </div>
+);
+
+
+const AiInsightBox: React.FC<{ text: string }> = ({ text }) => (
+  <div className="bg-blue-50 border border-blue-200/80 p-4 rounded-xl flex items-start gap-4 animate-fade-in-up max-w-4xl mx-auto">
+    <SparklesIcon className="w-8 h-8 text-blue-500 flex-shrink-0 mt-0.5" />
+    <div>
+      <h3 className="font-bold text-blue-800">KI-Einschätzung</h3>
+      <p className="text-sm text-blue-700">{text}</p>
+    </div>
+  </div>
 );
 
 

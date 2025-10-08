@@ -31,6 +31,8 @@
               'fade-in-up': 'fadeInUp 0.5s ease-out forwards',
               'toast-in': 'toastIn 0.3s ease-out forwards',
               'toast-out': 'toastOut 0.3s ease-in forwards',
+              'spin-slow': 'spin 3s linear infinite',
+              'highlight': 'highlight 1.5s ease-out',
             },
             keyframes: {
               fadeIn: {
@@ -65,6 +67,15 @@
                  '0%': { transform: 'translateX(0)' },
                  '100%': { transform: 'translateX(100%)' },
               },
+              spin: {
+                'from': { transform: 'rotate(0deg)' },
+                'to': { transform: 'rotate(360deg)' },
+              },
+              highlight: {
+                '0%': { backgroundColor: 'rgba(var(--color-primary-rgb), 0)' },
+                '50%': { backgroundColor: 'rgba(var(--color-primary-rgb), 0.15)' },
+                '100%': { backgroundColor: 'rgba(var(--color-primary-rgb), 0)' },
+              }
             }
           }
         }

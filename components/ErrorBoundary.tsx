@@ -1,4 +1,4 @@
-import React, { Component, ErrorInfo, ReactNode } from 'react';
+import React, { ErrorInfo, ReactNode } from 'react';
 import { ExclamationTriangleIcon } from './Icon';
 
 interface Props {
@@ -25,34 +25,25 @@ const FallbackUI: React.FC<{ onReset: () => void }> = ({ onReset }) => (
     </div>
 );
 
+// FIX: Changed the class to extend `React.Component` directly. This resolves the issue where `setState` and `props` were not found on the class instance, by ensuring it's correctly recognized as a React component.
+class ErrorBoundary extends React.Component<Props, State> {
+  state: State = { hasError: false };
 
-class ErrorBoundary extends Component<Props, State> {
-  // FIX: Refactored to use a constructor for state initialization and method binding.
-  // This resolves issues where `this.props` and `this.setState` might not be available
-  // due to build configurations that do not properly handle class properties.
-  constructor(props: Props) {
-    super(props);
-    this.state = {
-      hasError: false,
-    };
-    this.handleReset = this.handleReset.bind(this);
-  }
-
-  public static getDerivedStateFromError(_: Error): State {
+  static getDerivedStateFromError(_: Error): State {
     // Update state so the next render will show the fallback UI.
     return { hasError: true };
   }
 
-  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     // You can also log the error to an error reporting service
     console.error("Uncaught error:", error, errorInfo);
   }
 
-  private handleReset() {
+  handleReset = () => {
     this.setState({ hasError: false });
-  }
+  };
 
-  public render() {
+  render() {
     if (this.state.hasError) {
       return <FallbackUI onReset={this.handleReset} />;
     }

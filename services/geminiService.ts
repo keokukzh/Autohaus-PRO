@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type, Modality } from '@google/genai';
-import { type Vehicle, type SalesStrategy, type MarketListing, type SearchSource, type SocialMediaCampaign } from '../types';
+import { type Vehicle, type SalesStrategy, type MarketListing, type SearchSource, type SocialMediaCampaign, type Todo, type VehicleDocument } from '../types';
 
 if (!process.env.API_KEY) {
   throw new Error("API_KEY environment variable not set");
@@ -244,6 +244,19 @@ Anfrage: "${query}"`;
     return safelyParseJSON(response.text) || {};
 };
 
+export const generatePurchaseInsights = async (query: string): Promise<string> => {
+    const prompt = `Basierend auf der folgenden Suchanfrage für ein Auto in der Schweiz, gib eine kurze, hilfreiche Markteinschätzung in 1-2 Sätzen. Sei professionell und informativ. Erwähne keine spezifischen Preise, sondern allgemeine Marktbedingungen. Sprich Deutsch.
+
+Anfrage: "${query}"`;
+
+    const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: prompt,
+    });
+    
+    return response.text.trim();
+};
+
 export const generateSocialMediaCampaign = async (vehicle: Vehicle): Promise<SocialMediaCampaign> => {
     const prompt = `Erstelle eine 3-stufige Social-Media-Kampagne für einen ${vehicle.make} ${vehicle.model} (${vehicle.year}).
     Die Kampagne soll die Spannung steigern.
@@ -331,4 +344,72 @@ ${text}
     
     const result = safelyParseJSON<Partial<Vehicle>>(response.text);
     return result || {};
+};
+
+export const generateToDoListForVehicle = async (vehicle: Vehicle): Promise<Omit<Todo, 'id' | 'completed'>[]> => {
+    const prompt = `Erstelle eine To-Do-Liste mit 3-4 wichtigen, umsetzbaren Aufgaben für die Verkaufsaufbereitung eines ${vehicle.make} ${vehicle.model} (${vehicle.year}).
+    Gib das Ergebnis als JSON-Array von Objekten zurück, jedes mit einem "text"-Feld (string).
+    Beispiele: "Professionelle Aussen- und Innenreinigung durchführen", "Fahrzeug für Fotoshooting vorbereiten", "Technischen Check in der Werkstatt durchführen lassen".`;
+
+    const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: prompt,
+        config: {
+            responseMimeType: "application/json",
+            responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                    todos: {
+                        type: Type.ARRAY,
+                        items: {
+                            type: Type.OBJECT,
+                            properties: {
+                                text: { type: Type.STRING }
+                            },
+                             required: ['text']
+                        }
+                    }
+                },
+                required: ['todos']
+            }
+        }
+    });
+
+    const result = safelyParseJSON<{ todos: Omit<Todo, 'id' | 'completed'>[] }>(response.text);
+    return result?.todos || [];
+};
+
+export const chatWithVehicleDocuments = async (question: string, documents: VehicleDocument[]): Promise<string> => {
+    const systemInstruction = `Du bist ein präziser Assistent für einen Autohändler. Beantworte die Frage des Benutzers ausschließlich auf der Grundlage der bereitgestellten Dokumenteninhalte. Wenn die Antwort in den Dokumenten nicht zu finden ist, antworte mit "Diese Information konnte ich in den bereitgestellten Dokumenten nicht finden.". Zitiere wenn möglich den Namen des Dokuments, aus dem die Information stammt.`;
+
+    const documentParts: any[] = documents.flatMap(doc => {
+        const header = { text: `\n\n--- DOKUMENT: ${doc.name} ---\n` };
+        if (doc.mimeType.startsWith('image/')) {
+            return [
+                header,
+                { inlineData: { data: doc.content.split(',')[1], mimeType: doc.mimeType } }
+            ];
+        } else if (doc.mimeType === 'text/plain') {
+            return [
+                header,
+                { text: doc.content }
+            ];
+        }
+        return [];
+    });
+
+    const parts = [
+        { text: `Frage: "${question}"\n\n--- KONTEXT ---` },
+        ...documentParts
+    ];
+
+    const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: { parts: parts },
+        config: {
+            systemInstruction: systemInstruction,
+        }
+    });
+
+    return response.text.trim();
 };

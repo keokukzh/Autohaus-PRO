@@ -1,16 +1,20 @@
 import React, { useState } from 'react';
 import { type Vehicle } from '../types';
-import { LightBulbIcon, MegaphoneIcon, ClipboardDocumentListIcon } from './Icon';
+import { LightBulbIcon, MegaphoneIcon, ClipboardDocumentListIcon, MoreHorizontalIcon, TrashIcon } from './Icon';
 import SalesStrategyModal from './SalesStrategyModal';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/DropdownMenu';
+import { Button } from './ui/Button';
 
 interface VehicleCardProps {
   vehicle: Vehicle;
   onView: (vehicle: Vehicle) => void;
+  onEdit: (vehicle: Vehicle) => void;
+  onDelete: (vehicle: Vehicle) => void;
   onStartCampaign: (vehicle: Vehicle) => void;
   index: number;
 }
 
-const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle, onView, onStartCampaign, index }) => {
+const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle, onView, onEdit, onDelete, onStartCampaign, index }) => {
     const [isStrategyModalOpen, setIsStrategyModalOpen] = useState(false);
     
     const openTodosCount = vehicle.todos?.filter(t => !t.completed).length || 0;
@@ -23,18 +27,6 @@ const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle, onView, onStartCampa
             default: return 'bg-gray-100 text-gray-800';
         }
     };
-    
-    const handleActionClick = (e: React.MouseEvent, action: () => void) => {
-        e.stopPropagation();
-        action();
-    }
-
-    const handleKeyDown = (e: React.KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        onView(vehicle);
-      }
-    };
 
     return (
         <>
@@ -44,7 +36,7 @@ const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle, onView, onStartCampa
                 onClick={() => onView(vehicle)}
                 role="button"
                 tabIndex={0}
-                onKeyDown={handleKeyDown}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onView(vehicle)}
                 aria-label={`Details for ${vehicle.title}`}
             >
                 <div className="relative">
@@ -60,24 +52,36 @@ const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle, onView, onStartCampa
                     )}
                 </div>
                 <div className="p-5 flex flex-col flex-grow">
-                    <p className="text-sm text-text-secondary font-medium">{vehicle.make}</p>
-                    <h3 className="text-lg font-bold text-text-primary truncate">{vehicle.title}</h3>
+                    <div className="flex justify-between items-start">
+                        <div>
+                            <p className="text-sm text-text-secondary font-medium">{vehicle.make}</p>
+                            <h3 className="text-lg font-bold text-text-primary truncate">{vehicle.title}</h3>
+                        </div>
+                         <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" className="h-8 w-8 p-0" onClick={e => e.stopPropagation()}>
+                                    <span className="sr-only">Menü öffnen</span>
+                                    <MoreHorizontalIcon className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" onClick={e => e.stopPropagation()}>
+                                <DropdownMenuItem onSelect={() => onEdit(vehicle)}>Bearbeiten</DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => onStartCampaign(vehicle)}>Kampagne starten</DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => setIsStrategyModalOpen(true)}>Strategie anzeigen</DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem className="text-red-600" onSelect={() => onDelete(vehicle)}>
+                                    <TrashIcon className="mr-2 h-4 w-4" />
+                                    Löschen
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                     <p className="text-2xl font-extrabold text-primary my-2">CHF {vehicle.price.toLocaleString('de-CH')}</p>
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm text-text-secondary mb-4">
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm text-text-secondary mt-auto">
                         <InfoItem label="Jahrgang" value={vehicle.year.toString()} />
                         <InfoItem label="Kilometer" value={`${vehicle.mileage.toLocaleString('de-CH')} km`} />
                         <InfoItem label="Treibstoff" value={vehicle.fuelType} />
                         <InfoItem label="Getriebe" value={vehicle.transmission} />
-                    </div>
-                    <div className="mt-auto pt-4 border-t border-gray-200/60 flex space-x-2">
-                         <button onClick={(e) => handleActionClick(e, () => onStartCampaign(vehicle))} className="flex-grow justify-center inline-flex items-center gap-2 px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-500 hover:bg-blue-600" title="Social Media Kampagne">
-                           <MegaphoneIcon className="w-5 h-5" />
-                           <span>Kampagne</span>
-                        </button>
-                        <button onClick={(e) => handleActionClick(e, () => setIsStrategyModalOpen(true))} className="flex-grow justify-center inline-flex items-center gap-2 px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary hover:bg-primary/90" title="KI-Verkaufsstrategie">
-                            <LightBulbIcon className="w-5 h-5" />
-                            <span>Strategie</span>
-                        </button>
                     </div>
                 </div>
             </div>

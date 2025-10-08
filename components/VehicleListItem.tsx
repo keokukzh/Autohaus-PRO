@@ -1,18 +1,21 @@
 import React, { useState } from 'react';
 import { type Vehicle } from '../types';
-import { LightBulbIcon, MegaphoneIcon, ClipboardDocumentListIcon } from './Icon';
+import { MoreHorizontalIcon, TrashIcon } from './Icon';
 import SalesStrategyModal from './SalesStrategyModal';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/DropdownMenu';
+import { Button } from './ui/Button';
 
 interface VehicleListItemProps {
   vehicle: Vehicle;
   onView: (vehicle: Vehicle) => void;
+  onEdit: (vehicle: Vehicle) => void;
+  onDelete: (vehicle: Vehicle) => void;
   onStartCampaign: (vehicle: Vehicle) => void;
   index: number;
 }
 
-const VehicleListItem: React.FC<VehicleListItemProps> = ({ vehicle, onView, onStartCampaign, index }) => {
+const VehicleListItem: React.FC<VehicleListItemProps> = ({ vehicle, onView, onEdit, onDelete, onStartCampaign, index }) => {
     const [isStrategyModalOpen, setIsStrategyModalOpen] = useState(false);
-    const openTodosCount = vehicle.todos?.filter(t => !t.completed).length || 0;
 
     const getStatusChipColor = (status: Vehicle['status']) => {
         switch (status) {
@@ -22,11 +25,6 @@ const VehicleListItem: React.FC<VehicleListItemProps> = ({ vehicle, onView, onSt
             default: return 'bg-gray-100 text-gray-800';
         }
     };
-    
-    const handleActionClick = (e: React.MouseEvent, action: () => void) => {
-        e.stopPropagation();
-        action();
-    }
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -49,12 +47,7 @@ const VehicleListItem: React.FC<VehicleListItemProps> = ({ vehicle, onView, onSt
                 <div className="col-span-1">
                     <img src={vehicle.imageUrl} alt={`${vehicle.make} ${vehicle.model}`} className="w-full h-12 object-cover rounded-md" />
                 </div>
-                <div className="col-span-3 flex items-center gap-2">
-                    {openTodosCount > 0 && (
-                         <div className="bg-yellow-400 text-white text-xs font-bold p-1 rounded-full flex items-center flex-shrink-0" title={`${openTodosCount} offene Aufgabe(n)`}>
-                            <ClipboardDocumentListIcon className="w-4 h-4" />
-                        </div>
-                    )}
+                <div className="col-span-3">
                     <div>
                         <p className="font-bold text-text-primary truncate">{vehicle.title}</p>
                         <p className="text-sm text-text-secondary">{vehicle.make} {vehicle.model}</p>
@@ -74,13 +67,25 @@ const VehicleListItem: React.FC<VehicleListItemProps> = ({ vehicle, onView, onSt
                         {vehicle.status}
                     </span>
                 </div>
-                <div className="col-span-1 flex justify-end space-x-1">
-                    <button onClick={(e) => handleActionClick(e, () => onStartCampaign(vehicle))} className="p-2 rounded-md hover:bg-secondary text-text-secondary hover:text-blue-500" title="Social Media Kampagne">
-                       <MegaphoneIcon className="w-5 h-5" />
-                    </button>
-                     <button onClick={(e) => handleActionClick(e, () => setIsStrategyModalOpen(true))} className="p-2 rounded-md hover:bg-secondary text-text-secondary hover:text-primary" title="KI-Verkaufsstrategie">
-                        <LightBulbIcon className="w-5 h-5" />
-                    </button>
+                <div className="col-span-1 flex justify-end">
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0" onClick={e => e.stopPropagation()}>
+                                <span className="sr-only">Menü öffnen</span>
+                                <MoreHorizontalIcon className="h-4 w-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" onClick={e => e.stopPropagation()}>
+                            <DropdownMenuItem onSelect={() => onEdit(vehicle)}>Bearbeiten</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onStartCampaign(vehicle)}>Kampagne starten</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => setIsStrategyModalOpen(true)}>Strategie anzeigen</DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="text-red-600" onSelect={() => onDelete(vehicle)}>
+                                <TrashIcon className="mr-2 h-4 w-4" />
+                                Löschen
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
             </div>
             <SalesStrategyModal isOpen={isStrategyModalOpen} onClose={() => setIsStrategyModalOpen(false)} vehicle={vehicle} />

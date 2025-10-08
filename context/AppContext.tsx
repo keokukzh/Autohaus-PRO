@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useMemo, ReactNode, useEffect } from 'react';
-import { type Vehicle, type Filters, type Stats } from '../types';
+import { type Vehicle, type Filters, type Stats, type VehicleDocument } from '../types';
 import { MOCK_VEHICLES } from '../constants';
 
 const LOCAL_STORAGE_KEY_VEHICLES = 'autohandel_vehicles';
@@ -28,6 +28,8 @@ interface AppContextType {
   addMultipleVehicles: (vehicles: Omit<Vehicle, 'id'>[]) => void;
   branding: BrandingSettings;
   setBranding: (settings: Partial<BrandingSettings>) => void;
+  addDocumentToVehicle: (vehicleId: string, document: VehicleDocument) => void;
+  deleteDocumentFromVehicle: (vehicleId: string, documentId: string) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -124,6 +126,28 @@ export const AppContextProvider: React.FC<{ children: ReactNode }> = ({ children
       updateAndStoreVehicles(vehicles.filter(v => v.id !== vehicleId));
   }
 
+  const addDocumentToVehicle = (vehicleId: string, document: VehicleDocument) => {
+    const newVehicles = vehicles.map(v => {
+      if (v.id === vehicleId) {
+        const newDocs = [...(v.documents || []), document];
+        return { ...v, documents: newDocs };
+      }
+      return v;
+    });
+    updateAndStoreVehicles(newVehicles);
+  };
+
+  const deleteDocumentFromVehicle = (vehicleId: string, documentId: string) => {
+      const newVehicles = vehicles.map(v => {
+          if (v.id === vehicleId) {
+              const newDocs = (v.documents || []).filter(doc => doc.id !== documentId);
+              return { ...v, documents: newDocs };
+          }
+          return v;
+      });
+      updateAndStoreVehicles(newVehicles);
+  };
+
   const filteredVehicles = useMemo(() => {
     return vehicles.filter(v => {
       const { make, model, year, minPrice, maxPrice } = filters;
@@ -163,6 +187,8 @@ export const AppContextProvider: React.FC<{ children: ReactNode }> = ({ children
     addMultipleVehicles,
     branding,
     setBranding,
+    addDocumentToVehicle,
+    deleteDocumentFromVehicle,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
