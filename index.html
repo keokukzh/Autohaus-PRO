@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Autohandel Dashboard Pro</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#f9fafb">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              'primary': 'rgb(var(--color-primary-rgb) / <alpha-value>)',
+              'secondary': '#f2f2f7',
+              'background': '#f9fafb',
+              'card': '#ffffff',
+              'text-primary': '#1c1c1e',
+              'text-secondary': '#6b7280',
+            },
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+            animation: {
+              'fade-in-fast': 'fadeIn 0.2s ease-out',
+              'scale-up-fast': 'scaleUp 0.2s ease-out',
+              'fade-out-fast': 'fadeOut 0.2s ease-in',
+              'scale-down-fast': 'scaleDown 0.2s ease-in',
+              'scroll-vertical-slow': 'scroll-vertical 150s linear infinite',
+              'fade-in-up': 'fadeInUp 0.5s ease-out forwards',
+              'toast-in': 'toastIn 0.3s ease-out forwards',
+              'toast-out': 'toastOut 0.3s ease-in forwards',
+            },
+            keyframes: {
+              fadeIn: {
+                '0%': { opacity: '0' },
+                '100%': { opacity: '1' },
+              },
+              scaleUp: {
+                '0%': { transform: 'scale(0.95)', opacity: '0' },
+                '100%': { transform: 'scale(1)', opacity: '1' },
+              },
+              fadeOut: {
+                '0%': { opacity: '1' },
+                '100%': { opacity: '0' },
+              },
+              scaleDown: {
+                '0%': { transform: 'scale(1)', opacity: '1' },
+                '100%': { transform: 'scale(0.95)', opacity: '0' },
+              },
+              'scroll-vertical': {
+                '0%': { transform: 'translateY(0)' },
+                '100%': { transform: 'translateY(-50%)' },
+              },
+              fadeInUp: {
+                '0%': { opacity: '0', transform: 'translateY(1rem)' },
+                '100%': { opacity: '1', transform: 'translateY(0)' },
+              },
+              toastIn: {
+                 '0%': { transform: 'translateX(100%)' },
+                 '100%': { transform: 'translateX(0)' },
+              },
+              toastOut: {
+                 '0%': { transform: 'translateX(0)' },
+                 '100%': { transform: 'translateX(100%)' },
+              },
+            }
+          }
+        }
+      }
+    </script>
+    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/heroicons/2.0.16/24/outline/academic-cap.min.css" rel="stylesheet">
+  <script type="importmap">
+{
+  "imports": {
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.22.0",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "chart.js": "https://aistudiocdn.com/chart.js@^4.4.3",
+    "react-chartjs-2": "https://aistudiocdn.com/react-chartjs-2@^5.2.0"
+  }
+}
+</script>
+</head>
+  <body class="bg-background font-sans">
+    <div id="root"></div>
+    <script type="module" src="/index.tsx"></script>
+  </body>
+</html>

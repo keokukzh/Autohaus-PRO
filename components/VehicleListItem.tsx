@@ -1,0 +1,91 @@
+import React, { useState } from 'react';
+import { type Vehicle } from '../types';
+import { LightBulbIcon, MegaphoneIcon, ClipboardDocumentListIcon } from './Icon';
+import SalesStrategyModal from './SalesStrategyModal';
+
+interface VehicleListItemProps {
+  vehicle: Vehicle;
+  onView: (vehicle: Vehicle) => void;
+  onStartCampaign: (vehicle: Vehicle) => void;
+  index: number;
+}
+
+const VehicleListItem: React.FC<VehicleListItemProps> = ({ vehicle, onView, onStartCampaign, index }) => {
+    const [isStrategyModalOpen, setIsStrategyModalOpen] = useState(false);
+    const openTodosCount = vehicle.todos?.filter(t => !t.completed).length || 0;
+
+    const getStatusChipColor = (status: Vehicle['status']) => {
+        switch (status) {
+            case 'Verfügbar': return 'bg-green-100 text-green-800';
+            case 'Reserviert': return 'bg-yellow-100 text-yellow-800';
+            case 'Verkauft': return 'bg-red-100 text-red-800';
+            default: return 'bg-gray-100 text-gray-800';
+        }
+    };
+    
+    const handleActionClick = (e: React.MouseEvent, action: () => void) => {
+        e.stopPropagation();
+        action();
+    }
+
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onView(vehicle);
+      }
+    };
+
+    return (
+        <>
+            <div 
+                className="bg-card p-3 rounded-lg border border-gray-200/80 grid grid-cols-12 gap-4 items-center transition-shadow hover:shadow-sm cursor-pointer opacity-0 animate-fade-in-up"
+                style={{ animationDelay: `${index * 50}ms` }}
+                onClick={() => onView(vehicle)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={handleKeyDown}
+                aria-label={`Details for ${vehicle.title}`}
+            >
+                <div className="col-span-1">
+                    <img src={vehicle.imageUrl} alt={`${vehicle.make} ${vehicle.model}`} className="w-full h-12 object-cover rounded-md" />
+                </div>
+                <div className="col-span-3 flex items-center gap-2">
+                    {openTodosCount > 0 && (
+                         <div className="bg-yellow-400 text-white text-xs font-bold p-1 rounded-full flex items-center flex-shrink-0" title={`${openTodosCount} offene Aufgabe(n)`}>
+                            <ClipboardDocumentListIcon className="w-4 h-4" />
+                        </div>
+                    )}
+                    <div>
+                        <p className="font-bold text-text-primary truncate">{vehicle.title}</p>
+                        <p className="text-sm text-text-secondary">{vehicle.make} {vehicle.model}</p>
+                    </div>
+                </div>
+                <div className="col-span-2 text-right">
+                    <p className="font-bold text-lg text-primary">CHF {vehicle.price.toLocaleString('de-CH')}</p>
+                </div>
+                <div className="col-span-1 text-center text-sm text-text-secondary">
+                    {vehicle.year}
+                </div>
+                <div className="col-span-2 text-right text-sm text-text-secondary">
+                    {vehicle.mileage.toLocaleString('de-CH')} km
+                </div>
+                <div className="col-span-2 flex justify-center">
+                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${getStatusChipColor(vehicle.status)}`}>
+                        {vehicle.status}
+                    </span>
+                </div>
+                <div className="col-span-1 flex justify-end space-x-1">
+                    <button onClick={(e) => handleActionClick(e, () => onStartCampaign(vehicle))} className="p-2 rounded-md hover:bg-secondary text-text-secondary hover:text-blue-500" title="Social Media Kampagne">
+                       <MegaphoneIcon className="w-5 h-5" />
+                    </button>
+                     <button onClick={(e) => handleActionClick(e, () => setIsStrategyModalOpen(true))} className="p-2 rounded-md hover:bg-secondary text-text-secondary hover:text-primary" title="KI-Verkaufsstrategie">
+                        <LightBulbIcon className="w-5 h-5" />
+                    </button>
+                </div>
+            </div>
+            <SalesStrategyModal isOpen={isStrategyModalOpen} onClose={() => setIsStrategyModalOpen(false)} vehicle={vehicle} />
+        </>
+    );
+};
+
+export default VehicleListItem;

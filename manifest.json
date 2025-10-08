@@ -1,0 +1,9 @@
+{
+  "name": "Autohandel-PRO",
+  "short_name": "Autohandel",
+  "description": "Ein KI-gestütztes Dashboard zur Verwaltung von Fahrzeugbeständen für den Schweizer Automarkt. Optimieren Sie Ihre Fahrzeuginserate mit KI-generierten Titeln und Beschreibungen.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f9fafb",
+  "theme_color": "#007aff"
+}

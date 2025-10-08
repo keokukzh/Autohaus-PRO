@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  frontend:
+    # Baut das Docker-Image aus dem Dockerfile im aktuellen Verzeichnis
+    build: .
+    # Name des Containers
+    container_name: autohandel-pro-frontend
+    # Port-Mapping: Leitet Port 3000 des Host-Systems auf Port 3000 im Container weiter
+    ports:
+      - "3000:3000"
+    # Volumes: Synchronisiert den lokalen Projektordner mit dem /app-Ordner im Container
+    # Dies ermöglicht Live-Reloading bei Code-Änderungen
+    volumes:
+      - .:/app
+    # Lädt die Umgebungsvariablen aus der .env-Datei (insbesondere den API_KEY)
+    env_file:
+      - .env
+    # Startet den Container neu, falls er abstürzt
+    restart: unless-stopped
