@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { CAR_BRANDS_SWISS, UI_STRINGS, YEARS_RANGE, FUEL_TYPE_OPTIONS, TRANSMISSION_OPTIONS } from './constants';
-import { type MarketListing, type SearchSource } from './types';
-import { getMarketDataWithGoogleSearch, getSearchParamsFromQuery, generatePurchaseInsights } from './services/geminiService';
+import { type MarketListing } from './types';
+import { getMarketDataFromSwissPlatforms, getSearchParamsFromQuery, generatePurchaseInsights } from './services/geminiService';
 import { SparklesIcon, SearchIcon, TagIcon } from './components/Icon';
 import PurchaseInquiryModal from './components/PurchaseInquiryModal';
 import { MarketListingSkeleton } from './components/SkeletonLoader';
@@ -32,7 +32,7 @@ const VehiclePurchase: React.FC = () => {
     const [isLoading, setIsLoading] = useState(false);
     const [isParsingQuery, setIsParsingQuery] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [results, setResults] = useState<{ listings: MarketListing[], sources: SearchSource[] } | null>(null);
+    const [results, setResults] = useState<{ listings: MarketListing[] } | null>(null);
     const [modalListing, setModalListing] = useState<MarketListing | null>(null);
     const [aiInsight, setAiInsight] = useState<string | null>(null);
     const [highlightedFields, setHighlightedFields] = useState<Set<string>>(new Set());
@@ -77,7 +77,7 @@ const VehiclePurchase: React.FC = () => {
                 "Max. Kilometerstand": currentFilters.mileage,
                 "Max. Preis": currentFilters.price,
             };
-            const data = await getMarketDataWithGoogleSearch(query);
+            const data = await getMarketDataFromSwissPlatforms(query);
             setResults(data);
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Ein unbekannter Fehler ist aufgetreten.');
@@ -205,7 +205,7 @@ const VehiclePurchase: React.FC = () => {
 
                      {isLoading && (
                         <div className="space-y-4 max-w-4xl mx-auto mt-8">
-                            <h2 className="text-2xl font-bold text-text-primary text-center animate-pulse">Suche Angebote...</h2>
+                            <h2 className="text-2xl font-bold text-text-primary text-center animate-pulse">Suche Angebote auf AutoScout24.ch...</h2>
                             {Array.from({ length: 3 }).map((_, i) => <MarketListingSkeleton key={i} />)}
                         </div>
                      )}
@@ -224,17 +224,6 @@ const VehiclePurchase: React.FC = () => {
                                     <h3 className="text-lg font-medium text-text-primary">Keine Angebote gefunden</h3>
                                     <p className="mt-1 text-sm text-text-secondary">Versuchen Sie, Ihre Suchkriterien anzupassen.</p>
                                 </div>
-                             )}
-
-                             {results.sources.length > 0 && (
-                                 <div className="mt-8 pt-6 border-t">
-                                     <h3 className="text-lg font-semibold text-text-primary">Datenquellen</h3>
-                                     <ul className="list-disc list-inside mt-2 text-sm text-text-secondary space-y-1">
-                                        {results.sources.map(source => (
-                                            <li key={source.uri}><a href={source.uri} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{source.title || source.uri}</a></li>
-                                        ))}
-                                     </ul>
-                                 </div>
                              )}
                         </div>
                      )}

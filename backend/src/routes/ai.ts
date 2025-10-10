@@ -69,7 +69,7 @@ router.post('/market-data', async (req, res) => {
     try {
         const { query } = req.body;
         if (!query) return res.status(400).json({ error: 'Missing query' });
-        const data = await geminiService.getMarketDataWithGoogleSearch(query);
+        const data = await geminiService.getMarketDataFromSwissPlatforms(query);
         res.json(data);
     } catch (e) {
         handleError(res, e, 'Failed to get market data');

@@ -130,7 +130,9 @@ export const extractVehicleDataFromScreenshot = async (base64data: string, mimeT
     return { vehicleData, thumbnailBase64: null };
 };
 
-export const getMarketDataWithGoogleSearch = async (query: Record<string, string>): Promise<{ listings: MarketListing[], sources: SearchSource[] }> => {
+// FIX: Renamed function from getMarketDataWithGoogleSearch to getMarketDataFromSwissPlatforms to match usage in components.
+// FIX: Updated return type and implementation to only return listings, matching component state expectations.
+export const getMarketDataFromSwissPlatforms = async (query: Record<string, string>): Promise<{ listings: MarketListing[] }> => {
     const filteredQuery = Object.entries(query).filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`).join(', ');
     const prompt = `Finde aktuelle online Inserate für folgendes Fahrzeug in der Schweiz: ${filteredQuery}.
 Formatiere die gefundenen Angebote als JSON-Array. Jedes Objekt im Array sollte die folgenden Felder enthalten:
@@ -157,14 +159,8 @@ Formatiere deine gesamte Antwort ausschließlich als JSON.`;
     });
     
     const listings = safelyParseJSON<MarketListing[]>(response.text) || [];
-    const sources: SearchSource[] = response.candidates?.[0]?.groundingMetadata?.groundingChunks
-        ?.map(chunk => ({
-            uri: chunk.web?.uri || '',
-            title: chunk.web?.title || '',
-        }))
-        .filter(source => source.uri) || [];
         
-    return { listings, sources };
+    return { listings };
 };
 
 export const generateSalesStrategy = async (vehicle: Vehicle): Promise<SalesStrategy> => {

@@ -1,5 +1,10 @@
 import { GoogleGenAI, Type, Modality } from '@google/genai';
+// FIX: Import 'Buffer' to handle binary data in a Node.js environment.
+import { Buffer } from 'buffer';
 import { type Vehicle, type SalesStrategy, type MarketListing, type SearchSource, type SocialMediaCampaign, type Todo, type VehicleDocument } from '../types';
+import axios from 'axios';
+import * as cheerio from 'cheerio';
+
 
 if (!process.env.API_KEY) {
   throw new Error("API_KEY environment variable not set");
@@ -10,9 +15,36 @@ const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 // Utility to safely parse JSON
 const safelyParseJSON = <T>(text: string): T | null => {
   try {
-    // Sometimes the model returns a markdown block with JSON inside
-    const jsonString = text.replace(/```json\n?|```/g, '').trim();
-    return JSON.parse(jsonString) as T;
+    // Attempt to find a JSON code block first. This is the most reliable.
+    const jsonBlockMatch = text.match(/```json\n([\s\S]+?)\n```/);
+    if (jsonBlockMatch && jsonBlockMatch[1]) {
+      return JSON.parse(jsonBlockMatch[1]) as T;
+    }
+
+    // If no markdown block, search for the start of a JSON object `{` or array `[`
+    // in the string and try parsing from there. This handles conversational text before the JSON.
+    const firstBracket = text.indexOf('[');
+    const firstBrace = text.indexOf('{');
+
+    let startIndex = -1;
+
+    // Find the earliest occurrence of `[` or `{`
+    if (firstBracket !== -1 && firstBrace !== -1) {
+      startIndex = Math.min(firstBracket, firstBrace);
+    } else if (firstBracket !== -1) {
+      startIndex = firstBracket;
+    } else {
+      startIndex = firstBrace;
+    }
+
+    if (startIndex !== -1) {
+      const jsonString = text.substring(startIndex);
+      return JSON.parse(jsonString) as T;
+    }
+
+    // This case should be rare if the above logic works.
+    console.error("No JSON object or array found in the text.");
+    return null;
   } catch (error) {
     console.error("Failed to parse JSON:", error);
     console.error("Original text:", text);
@@ -130,41 +162,111 @@ export const extractVehicleDataFromScreenshot = async (base64data: string, mimeT
     return { vehicleData, thumbnailBase64: null };
 };
 
-export const getMarketDataWithGoogleSearch = async (query: Record<string, string>): Promise<{ listings: MarketListing[], sources: SearchSource[] }> => {
-    const filteredQuery = Object.entries(query).filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`).join(', ');
-    const prompt = `Finde aktuelle online Inserate für folgendes Fahrzeug in der Schweiz: ${filteredQuery}.
-Formatiere die gefundenen Angebote als JSON-Array. Jedes Objekt im Array sollte die folgenden Felder enthalten:
-- "platform": Die Webseite, auf der das Angebot gefunden wurde (z.B. "autoscout24.ch").
-- "title": Der Titel des Inserats.
-- "url": Der direkte Link zum Inserat.
-- "year": Das Baujahr als Zahl.
-- "mileage": Der Kilometerstand als Zahl.
-- "price": Der Preis als Zahl.
-- "fuelType": Die Treibstoffart (falls verfügbar).
-- "transmission": Die Getriebeart (falls verfügbar).
-- "imageUrl": Ein Link zum Fahrzeugbild (falls verfügbar).
-- "id": Eine von dir generierte, eindeutige ID für diesen Eintrag (z.B. eine Zufallszeichenfolge).
+const parseNumber = (text: string | undefined): number => {
+    if (!text) return 0;
+    return parseInt(text.replace(/['’,\.\sCHF–-]/g, ''), 10) || 0;
+};
 
-Wenn du keine passenden Angebote findest, gib einfach ein leeres Array zurück: [].
-Formatiere deine gesamte Antwort ausschließlich als JSON.`;
+export const getMarketDataFromSwissPlatforms = async (query: Record<string, string>): Promise<{ listings: MarketListing[] }> => {
+    const listings: MarketListing[] = [];
+    const baseUrl = 'https://www.comparis.ch/carfinder/marktplatz';
+    let path = '';
+    // Comparis is case-sensitive on path segments, so they should be lowercase
+    if (query.Marke) path += `/${query.Marke.toLowerCase().replace(/\s/g, '-')}`;
+    if (query.Modell) path += `/${query.Modell.toLowerCase().replace(/\s/g, '-')}`;
+
+    const searchParams = new URLSearchParams();
+    if (query.Jahrgang) {
+        searchParams.append('yearfrom', query.Jahrgang);
+        searchParams.append('yearto', query.Jahrgang);
+    }
+    const price = query['Max. Preis'] || query.Preis;
+    if (price) {
+        searchParams.append('priceto', price);
+    }
+    const mileage = query['Max. Kilometerstand'] || query.Kilometerstand;
+    if (mileage) {
+        searchParams.append('kmsmax', mileage);
+    }
+    if (query.Treibstoff) {
+        const fuelMap: Record<string, string> = { 'Benzin': '1', 'Diesel': '2', 'Elektro': '3', 'Hybrid': '8' };
+        if (fuelMap[query.Treibstoff]) {
+            searchParams.append('fueltype', fuelMap[query.Treibstoff]);
+        }
+    }
+    if (query.Getriebe) {
+        const transmissionMap: Record<string, string> = { 'Automatik': '2', 'Manuell': '1' };
+        if (transmissionMap[query.Getriebe]) {
+            searchParams.append('transmissiontype', transmissionMap[query.Getriebe]);
+        }
+    }
     
-    const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: prompt,
-        config: {
-            tools: [{googleSearch: {}}],
-        },
-    });
-    
-    const listings = safelyParseJSON<MarketListing[]>(response.text) || [];
-    const sources: SearchSource[] = response.candidates?.[0]?.groundingMetadata?.groundingChunks
-        ?.map(chunk => ({
-            uri: chunk.web?.uri || '',
-            title: chunk.web?.title || '',
-        }))
-        .filter(source => source.uri) || [];
+    const url = `${baseUrl}${path}?${searchParams.toString()}`;
+
+    try {
+        const { data: html } = await axios.get(url, {
+            headers: {
+                // Using a realistic user agent is important
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Accept-Language': 'de-CH,de;q=0.9',
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+                'Referer': 'https://www.comparis.ch/',
+            }
+        });
+
+        const $ = cheerio.load(html);
+
+        $('a.cf-item--list').each((i, el) => {
+            if (listings.length >= 20) return; // Limit to 20 results to avoid being too heavy
+
+            const element = $(el);
+            const title = element.find('h2.cf-item__title').text().trim();
+            const relativeUrl = element.attr('href');
+            const listingUrl = relativeUrl ? `https://www.comparis.ch${relativeUrl}` : '';
+            const priceText = element.find('.cf-item__price span').text();
+            
+            // Image URLs can be relative
+            let imageUrl = element.find('.cf-item__img-container img').attr('src');
+            if (imageUrl && !imageUrl.startsWith('http')) {
+                imageUrl = `https://www.comparis.ch${imageUrl}`;
+            }
+            
+            const specs = element.find('.cf-item__specs li');
+            const registrationDateText = specs.eq(0).text().trim(); // e.g., "05/2023"
+            const year = registrationDateText ? parseInt(registrationDateText.split('/')[1], 10) : 0;
+            const mileageText = specs.eq(1).text().trim();
+            const mileage = parseNumber(mileageText);
+            const transmission = specs.eq(2).text().trim();
+            const fuelType = specs.eq(3).text().trim();
+            
+            const platform = element.find('.cf-item__provider img').attr('alt')?.trim() || 'Comparis';
+
+            const id = `comparis_${relativeUrl?.split('/').pop() || Math.random()}`;
+
+            listings.push({
+                id,
+                platform,
+                title,
+                url: listingUrl,
+                imageUrl: imageUrl || '',
+                year: year || 'N/A',
+                mileage,
+                transmission,
+                fuelType,
+                price: parseNumber(priceText),
+            });
+        });
         
-    return { listings, sources };
+        return { listings };
+
+    } catch (error) {
+        if (axios.isAxiosError(error) && error.response?.status === 404) {
+            // It's a 404, which means the make/model combo doesn't exist. Return empty list.
+            return { listings: [] };
+        }
+        console.error(`Scraping failed for URL ${url}:`, error);
+        throw new Error('Fehler beim Abrufen der Daten von Comparis.ch. Die Seite könnte ihre Struktur geändert haben oder die Anfrage wurde blockiert.');
+    }
 };
 
 export const generateSalesStrategy = async (vehicle: Vehicle): Promise<SalesStrategy> => {

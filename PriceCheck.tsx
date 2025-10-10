@@ -1,9 +1,10 @@
 
+
 import React, { useState, useMemo } from 'react';
 import { CAR_BRANDS_SWISS, UI_STRINGS, YEARS_RANGE, FUEL_TYPE_OPTIONS, TRANSMISSION_OPTIONS } from './constants';
 import CarIllustrations from './components/CarIllustrations';
-import { type MarketListing, type SearchSource } from './types';
-import { getMarketDataWithGoogleSearch } from './services/geminiService';
+import { type MarketListing } from './types';
+import { getMarketDataFromSwissPlatforms } from './services/geminiService';
 import { SparklesIcon, SearchIcon, TagIcon } from './components/Icon';
 import PurchaseInquiryModal from './components/PurchaseInquiryModal';
 import { MarketListingSkeleton } from './components/SkeletonLoader';
@@ -25,7 +26,7 @@ const PriceCheck: React.FC = () => {
     const [filters, setFilters] = useState(initialFilters);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [results, setResults] = useState<{ listings: MarketListing[], sources: SearchSource[] } | null>(null);
+    const [results, setResults] = useState<{ listings: MarketListing[] } | null>(null);
 
     const [modalListing, setModalListing] = useState<MarketListing | null>(null);
     
@@ -61,7 +62,7 @@ const PriceCheck: React.FC = () => {
                 Kilometerstand: filters.mileage,
                 Preis: filters.price,
             };
-            const data = await getMarketDataWithGoogleSearch(query);
+            const data = await getMarketDataFromSwissPlatforms(query);
             setResults(data);
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Ein unbekannter Fehler ist aufgetreten.');
@@ -144,7 +145,7 @@ const PriceCheck: React.FC = () => {
                 <div className="mt-10">
                      {isLoading && (
                         <div className="space-y-4">
-                            <h2 className="text-2xl font-bold text-text-primary text-center animate-pulse">Suche Angebote...</h2>
+                            <h2 className="text-2xl font-bold text-text-primary text-center animate-pulse">Suche Angebote auf AutoScout24.ch...</h2>
                             {Array.from({ length: 3 }).map((_, i) => <MarketListingSkeleton key={i} />)}
                         </div>
                      )}
@@ -167,17 +168,6 @@ const PriceCheck: React.FC = () => {
                                     <MarketListingCard key={listing.id} listing={listing} onInquire={() => handleOpenInquiryModal(listing)} />
                                 ))}
                              </div>
-
-                             {results.sources.length > 0 && (
-                                 <div className="mt-8 pt-6 border-t">
-                                     <h3 className="text-lg font-semibold text-text-primary">Datenquellen</h3>
-                                     <ul className="list-disc list-inside mt-2 text-sm text-text-secondary space-y-1">
-                                        {results.sources.map(source => (
-                                            <li key={source.uri}><a href={source.uri} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{source.title || source.uri}</a></li>
-                                        ))}
-                                     </ul>
-                                 </div>
-                             )}
                         </div>
                      )}
                 </div>
