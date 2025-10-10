@@ -142,6 +142,12 @@ export const ArrowLeftIcon = (props: React.SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
+export const ArrowRightIcon = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg {...baseIconProps} {...props}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+  </svg>
+);
+
 export const CalendarDaysIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg {...baseIconProps} {...props}>
     <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0h18" />
@@ -259,5 +265,17 @@ export const DocumentTextIcon = (props: React.SVGProps<SVGSVGElement>) => (
 export const ChatBubbleLeftRightIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg {...baseIconProps} {...props}>
     <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 8.511c.884.284 1.5 1.128 1.5 2.097v4.286c0 1.136-.847 2.1-1.98 2.193l-3.722.267c-.507.036-1.002-.158-1.35-.522a3.75 3.75 0 01-4.11-4.865 3.75 3.75 0 01.522-1.35l.268-3.722c.093-1.133.957-1.98 2.193-1.98h4.286c.97 0 1.813.616 2.097 1.5zM3.75 15.623c.884-.284 1.5-1.128 1.5-2.097v-4.286c0-1.136.847-2.1 1.98-2.193l3.723-.267c.507-.036 1.002.158 1.35.522a3.75 3.75 0 014.11 4.865 3.75 3.75 0 01-.522 1.35l-.268 3.722c-.093 1.133-.957 1.98-2.193 1.98h-4.286c-.97 0-1.813-.616-2.097-1.5z" />
+  </svg>
+);
+
+export const ChevronLeftIcon = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg {...baseIconProps} {...props} strokeWidth={2.5}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+  </svg>
+);
+
+export const ChevronRightIcon = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg {...baseIconProps} {...props} strokeWidth={2.5}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
   </svg>
 );

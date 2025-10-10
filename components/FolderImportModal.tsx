@@ -106,7 +106,7 @@ const FolderImportModal: React.FC<FolderImportModalProps> = ({ isOpen, onClose }
                       ...p, 
                       ...aiData,
                       description: aiData.description || descriptionText,
-                      imageUrl: imageUrl,
+                      imageUrls: imageUrl ? [imageUrl] : [],
                       imageObjectURL: imageObjectURL,
                       isProcessed: true
                     } 
@@ -150,7 +150,7 @@ const FolderImportModal: React.FC<FolderImportModalProps> = ({ isOpen, onClose }
                   firstRegistration: p.firstRegistration || '',
                   color: p.color || '',
                   features: p.features || [],
-                  imageUrl: p.imageUrl || '',
+                  imageUrls: p.imageUrls || [],
               };
           });
 

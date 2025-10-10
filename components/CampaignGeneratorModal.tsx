@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { type Vehicle, type SocialMediaCampaign } from '../types';
-import { generateSocialMediaCampaign, generateSocialImage } from '../services/geminiService';
+import { generateSocialMediaCampaign, generateSocialImage, generateSocialVideo } from '../services/geminiService';
 import { UI_STRINGS } from '../constants';
 import { MegaphoneIcon, SparklesIcon, PhotoIcon } from './Icon';
 import { useToast } from './ToastProvider';
 import { Textarea } from './ui/Textarea';
+import { cn } from '../lib/utils';
 
 interface CampaignGeneratorModalProps {
   isOpen: boolean;
@@ -19,9 +20,16 @@ const CampaignGeneratorModal: React.FC<CampaignGeneratorModalProps> = ({ isOpen,
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState(0);
   
-  const [imagePrompt, setImagePrompt] = useState('');
+  const [postType, setPostType] = useState<'image' | 'video'>('image');
+  const [promptText, setPromptText] = useState('');
+  
   const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null);
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  
+  const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string | null>(null);
+  const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
+  const [videoGenerationStatus, setVideoGenerationStatus] = useState('');
+
   const [isPosting, setIsPosting] = useState(false);
 
   const { addToast } = useToast();
@@ -33,7 +41,8 @@ const CampaignGeneratorModal: React.FC<CampaignGeneratorModalProps> = ({ isOpen,
     setCampaign(null);
     setActiveTab(0);
     setGeneratedImageUrl(null);
-    setImagePrompt(`Stelle das Auto vor eine moderne Villa bei Sonnenuntergang.`);
+    setGeneratedVideoUrl(null);
+    setPromptText(`Stelle das Auto vor eine moderne Villa bei Sonnenuntergang.`);
     try {
       const result = await generateSocialMediaCampaign(vehicle);
       setCampaign(result);
@@ -52,19 +61,19 @@ const CampaignGeneratorModal: React.FC<CampaignGeneratorModalProps> = ({ isOpen,
   }, [isOpen, fetchCampaign]);
   
   const handleGenerateImage = useCallback(async () => {
-    if (!vehicle?.imageUrl || !imagePrompt) return;
+    if (!vehicle?.imageUrls?.[0] || !promptText) return;
     setIsGeneratingImage(true);
     setGeneratedImageUrl(null);
     setError(null);
     try {
-        const response = await fetch(vehicle.imageUrl);
+        const response = await fetch(vehicle.imageUrls[0]);
         const blob = await response.blob();
         const reader = new FileReader();
         reader.readAsDataURL(blob);
         reader.onloadend = async () => {
             const base64data = (reader.result as string).split(',')[1];
             try {
-                const newImageBase64 = await generateSocialImage(base64data, blob.type, imagePrompt);
+                const newImageBase64 = await generateSocialImage(base64data, blob.type, promptText);
                 setGeneratedImageUrl(`data:image/jpeg;base64,${newImageBase64}`);
                 addToast('Bild erfolgreich bearbeitet.', 'success');
             } catch (e) {
@@ -81,7 +90,46 @@ const CampaignGeneratorModal: React.FC<CampaignGeneratorModalProps> = ({ isOpen,
         addToast(msg, 'error');
         setIsGeneratingImage(false);
     }
-  }, [vehicle, imagePrompt, addToast]);
+  }, [vehicle, promptText, addToast]);
+
+  const handleGenerateVideo = useCallback(async () => {
+    if (!vehicle?.imageUrls?.[0] || !promptText) return;
+    setIsGeneratingVideo(true);
+    setGeneratedVideoUrl(null);
+    setVideoGenerationStatus('');
+    setError(null);
+    try {
+        const response = await fetch(vehicle.imageUrls[0]);
+        const blob = await response.blob();
+        const reader = new FileReader();
+        reader.readAsDataURL(blob);
+        reader.onloadend = async () => {
+            const base64data = (reader.result as string).split(',')[1];
+            try {
+                const videoUrl = await generateSocialVideo(
+                    base64data, 
+                    blob.type, 
+                    promptText,
+                    (status) => setVideoGenerationStatus(status)
+                );
+                setGeneratedVideoUrl(videoUrl);
+                addToast('Video erfolgreich generiert.', 'success');
+            } catch (e) {
+                 const msg = e instanceof Error ? e.message : 'Unbekannter Fehler bei der Videogenerierung.';
+                 setError(msg);
+                 addToast(msg, 'error');
+            } finally {
+                 setIsGeneratingVideo(false);
+                 setVideoGenerationStatus('');
+            }
+        };
+    } catch (e) {
+        const msg = "Fehler beim Laden des Originalbildes für das Video.";
+        setError(msg);
+        addToast(msg, 'error');
+        setIsGeneratingVideo(false);
+    }
+  }, [vehicle, promptText, addToast]);
   
   const handlePost = () => {
       setIsPosting(true);
@@ -109,6 +157,7 @@ const CampaignGeneratorModal: React.FC<CampaignGeneratorModalProps> = ({ isOpen,
   if (!isOpen || !vehicle) return null;
   
   const currentPost = campaign?.posts[activeTab];
+  const primaryImageUrl = vehicle.imageUrls?.[0];
 
   return (
     <div
@@ -158,6 +207,13 @@ const CampaignGeneratorModal: React.FC<CampaignGeneratorModalProps> = ({ isOpen,
                          {currentPost && (
                              <div className="space-y-4">
                                 <div>
+                                    <h3 className="font-semibold text-text-primary mb-2">Inhaltstyp</h3>
+                                    <div className="flex items-center gap-2 bg-secondary p-1 rounded-lg">
+                                        <ContentTypeButton active={postType === 'image'} onClick={() => setPostType('image')}>{UI_STRINGS.IMAGE_POST}</ContentTypeButton>
+                                        <ContentTypeButton active={postType === 'video'} onClick={() => setPostType('video')}>{UI_STRINGS.VIDEO_POST}</ContentTypeButton>
+                                    </div>
+                                </div>
+                                <div>
                                     <h3 className="font-semibold text-text-primary mb-2">Text-Vorschlag</h3>
                                     <div className="relative">
                                       <p className="text-sm text-text-secondary whitespace-pre-wrap bg-secondary p-4 rounded-lg border h-40 overflow-y-auto">{currentPost.caption}</p>
@@ -178,23 +234,36 @@ const CampaignGeneratorModal: React.FC<CampaignGeneratorModalProps> = ({ isOpen,
                     </div>
                     {/* Right Column: Image & Actions */}
                     <div className="flex flex-col gap-4">
-                         <h3 className="font-semibold text-text-primary">Bildbearbeitung & Vorschau</h3>
+                         <h3 className="font-semibold text-text-primary">Vorschau &amp; Generierung</h3>
                          <div className="aspect-video w-full bg-gray-200 rounded-lg flex items-center justify-center overflow-hidden border">
-                            {isGeneratingImage ? (
-                                <div className="flex flex-col items-center text-text-secondary">
+                            {isGeneratingImage || isGeneratingVideo ? (
+                                <div className="flex flex-col items-center text-text-secondary text-center p-4">
                                     <SparklesIcon className="w-10 h-10 animate-spin" />
-                                    <p className="mt-2 text-sm font-semibold">{UI_STRINGS.GENERATING_IMAGE}</p>
+                                    <p className="mt-2 text-sm font-semibold">{isGeneratingImage ? UI_STRINGS.GENERATING_IMAGE : 'Video wird generiert...'}</p>
+                                    {isGeneratingVideo && <p className="mt-1 text-xs">{videoGenerationStatus}</p>}
                                 </div>
-                            ) : (
-                                <img src={generatedImageUrl || vehicle.imageUrl} alt="Post preview" className="w-full h-full object-cover" />
-                            )}
+                             ) : postType === 'video' && generatedVideoUrl ? (
+                                <video src={generatedVideoUrl} controls autoPlay loop className="w-full h-full object-cover" />
+                             ) : (primaryImageUrl || generatedImageUrl) ? (
+                                <img src={generatedImageUrl || primaryImageUrl} alt="Post preview" className="w-full h-full object-cover" />
+                             ) : (
+                                 <PhotoIcon className="w-16 h-16 text-gray-400" />
+                             )}
                         </div>
                         <div className="space-y-2">
-                            <Textarea value={imagePrompt} onChange={(e) => setImagePrompt(e.target.value)} rows={2} placeholder={UI_STRINGS.IMAGE_PROMPT_PLACEHOLDER} className="focus:bg-white" />
-                            <button onClick={handleGenerateImage} disabled={isGeneratingImage || isLoading} className="w-full bg-blue-100 text-blue-600 font-semibold py-2 px-4 rounded-lg hover:bg-blue-200 transition-colors flex items-center justify-center space-x-2 disabled:opacity-60">
-                                <SparklesIcon className={`w-5 h-5 ${isGeneratingImage ? 'animate-spin' : ''}`} />
-                                <span>{isGeneratingImage ? UI_STRINGS.GENERATING : UI_STRINGS.GENERATE_POST_IMAGE}</span>
-                            </button>
+                            <Textarea value={promptText} onChange={(e) => setPromptText(e.target.value)} rows={2} placeholder={postType === 'image' ? UI_STRINGS.IMAGE_PROMPT_PLACEHOLDER : 'Beschreiben Sie die gewünschte Video-Szene...'} className="focus:bg-white" />
+                            
+                            {postType === 'image' ? (
+                               <button onClick={handleGenerateImage} disabled={isGeneratingImage || isLoading || !primaryImageUrl} className="w-full bg-blue-100 text-blue-600 font-semibold py-2 px-4 rounded-lg hover:bg-blue-200 transition-colors flex items-center justify-center space-x-2 disabled:opacity-60">
+                                    <SparklesIcon className={`w-5 h-5 ${isGeneratingImage ? 'animate-spin' : ''}`} />
+                                    <span>{isGeneratingImage ? UI_STRINGS.GENERATING : UI_STRINGS.GENERATE_POST_IMAGE}</span>
+                                </button>
+                            ) : (
+                                <button onClick={handleGenerateVideo} disabled={isGeneratingVideo || isLoading || !primaryImageUrl} className="w-full bg-blue-100 text-blue-600 font-semibold py-2 px-4 rounded-lg hover:bg-blue-200 transition-colors flex items-center justify-center space-x-2 disabled:opacity-60">
+                                    <SparklesIcon className={`w-5 h-5 ${isGeneratingVideo ? 'animate-spin' : ''}`} />
+                                    <span>{isGeneratingVideo ? 'Generiere...' : UI_STRINGS.GENERATE_VIDEO}</span>
+                                </button>
+                            )}
                         </div>
                     </div>
                 </>
@@ -206,6 +275,7 @@ const CampaignGeneratorModal: React.FC<CampaignGeneratorModalProps> = ({ isOpen,
             Schliessen
           </button>
           <button onClick={handlePost} disabled={isPosting || isLoading} className="px-6 py-2 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2">
+            {/* FIX: Corrected invalid SVG path data by replacing '*' with a space. */}
             {isPosting && <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>}
             {isPosting ? 'Wird gepostet...' : `Posten (${currentPost?.stage || ''})`}
           </button>
@@ -214,6 +284,18 @@ const CampaignGeneratorModal: React.FC<CampaignGeneratorModalProps> = ({ isOpen,
     </div>
   );
 };
+
+const ContentTypeButton: React.FC<{ active: boolean; onClick: () => void; children: React.ReactNode }> = ({ active, onClick, children }) => (
+    <button
+        onClick={onClick}
+        className={cn(
+            'w-full text-center py-1.5 text-sm font-semibold rounded-md transition-colors',
+            active ? 'bg-card shadow-sm text-primary' : 'text-text-secondary hover:bg-card/50'
+        )}
+    >
+        {children}
+    </button>
+);
 
 const SkeletonBase = ({ className }: { className?: string }) => (
   <div className={`bg-gray-200 rounded animate-pulse ${className}`} />

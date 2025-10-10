@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { UI_STRINGS } from '../constants';
-import { ShoppingCartIcon, Bars3Icon, XMarkIcon, Cog6ToothIcon, ChartPieIcon } from './Icon';
+import { ShoppingCartIcon, Bars3Icon, XMarkIcon, Cog6ToothIcon, ChartPieIcon, ChatBubbleLeftRightIcon } from './Icon';
 import { useAppContext } from '../context/AppContext';
 import { Button } from './ui/Button';
 import { DialogTrigger } from './ui/Dialog';
@@ -14,8 +14,8 @@ const DefaultLogo = () => (
 );
 
 interface HeaderProps {
-    onNavigate: (page: 'dashboard' | 'price-check' | 'buy' | 'analytics') => void;
-    currentPage: 'dashboard' | 'price-check' | 'buy' | 'analytics';
+    onNavigate: (page: 'dashboard' | 'price-check' | 'buy' | 'analytics' | 'inbox') => void;
+    currentPage: 'dashboard' | 'price-check' | 'buy' | 'analytics' | 'inbox';
     onOpenSettings: () => void;
     onAddVehicleClick: () => void;
 }
@@ -51,6 +51,12 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, currentPage, onOpenSettings
         <>
             <NavLink onClick={() => onNavigate('dashboard')} isActive={currentPage === 'dashboard'}>
                 {UI_STRINGS.DASHBOARD_TITLE}
+            </NavLink>
+             <NavLink onClick={() => onNavigate('inbox')} isActive={currentPage === 'inbox'}>
+                 <div className="flex items-center gap-2">
+                    <ChatBubbleLeftRightIcon className="w-4 h-4" />
+                    {UI_STRINGS.INBOX_TITLE}
+                </div>
             </NavLink>
             <NavLink onClick={() => onNavigate('analytics')} isActive={currentPage === 'analytics'}>
                  <div className="flex items-center gap-2">
@@ -148,6 +154,7 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, currentPage, onOpenSettings
                     </div>
                     <nav className="flex flex-col items-center space-y-8">
                         <button onClick={() => onNavigate('dashboard')} className="text-2xl font-semibold text-text-secondary hover:text-primary transition-colors">{UI_STRINGS.DASHBOARD_TITLE}</button>
+                        <button onClick={() => onNavigate('inbox')} className="text-2xl font-semibold text-text-secondary hover:text-primary transition-colors">{UI_STRINGS.INBOX_TITLE}</button>
                         <button onClick={() => onNavigate('analytics')} className="text-2xl font-semibold text-text-secondary hover:text-primary transition-colors">Analyse</button>
                         <button onClick={() => onNavigate('price-check')} className="text-2xl font-semibold text-text-secondary hover:text-primary transition-colors">{UI_STRINGS.PRICE_CHECK_TITLE}</button>
                         <button onClick={() => onNavigate('buy')} className="text-2xl font-semibold text-text-secondary hover:text-primary transition-colors">{UI_STRINGS.PURCHASE_TITLE}</button>

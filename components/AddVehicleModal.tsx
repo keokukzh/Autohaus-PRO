@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { type Vehicle } from '../types';
 import { UI_STRINGS, CAR_BRANDS_SWISS, FUEL_TYPE_OPTIONS, TRANSMISSION_OPTIONS } from '../constants';
-import { SparklesIcon, PhotoIcon, ArrowUpTrayIcon, LightBulbIcon } from './Icon';
+import { SparklesIcon, PhotoIcon, ArrowUpTrayIcon, LightBulbIcon, TrashIcon, XMarkIcon } from './Icon';
 import { 
     optimizeTextWithAI, 
     optimizeFeaturesWithAI, 
@@ -27,7 +27,7 @@ interface AddVehicleModalProps {
 
 const initialVehicleState: Omit<Vehicle, 'id'> = {
   make: '', model: '', year: new Date().getFullYear(), price: 0, mileage: 0,
-  fuelType: 'Benzin', transmission: 'Automatik', imageUrl: '', title: '',
+  fuelType: 'Benzin', transmission: 'Automatik', imageUrls: [], title: '',
   description: '', status: 'Verfügbar', firstRegistration: '', features: [], color: '', todos: []
 };
 
@@ -46,11 +46,13 @@ const AddVehicleModal: React.FC<AddVehicleModalProps> = ({ vehicleToEdit }) => {
   const screenshotInputRef = useRef<HTMLInputElement>(null);
   const registrationCardInputRef = useRef<HTMLInputElement>(null);
 
+  // Drag-and-drop state for image reordering
+  const dragItem = useRef<number | null>(null);
+  const dragOverItem = useRef<number | null>(null);
+
   const models = CAR_BRANDS_SWISS.find(b => b.name === vehicleData.make)?.models || [];
 
   useEffect(() => {
-    // This effect runs when the modal is opened.
-    // We can assume the parent controls the `open` state via the Dialog component.
     if (vehicleToEdit) {
       setVehicleData(vehicleToEdit);
     } else {
@@ -109,19 +111,24 @@ const AddVehicleModal: React.FC<AddVehicleModalProps> = ({ vehicleToEdit }) => {
   };
   
   const handleAIGenerateImage = async () => {
-      const { make, model, color } = vehicleData;
+      const { make, model, color, imageUrls = [] } = vehicleData;
       if (!make || !model || !color) {
           const msg = "Bitte Marke, Modell und Farbe für die Bildgenerierung angeben.";
           setError(msg);
           addToast(msg, 'error');
           return;
       }
+      if (imageUrls.length >= 12) {
+          addToast('Maximale Anzahl von 12 Bildern erreicht.', 'error');
+          return;
+      }
       setIsLoading(prev => ({...prev, image: true}));
       setError(null);
       try {
           const imageBase64 = await generateVehicleImage(make, model, color);
-          setVehicleData(prev => ({...prev, imageUrl: `data:image/jpeg;base64,${imageBase64}`}));
-          addToast('KI-Bild erfolgreich generiert.', 'success');
+          const newImageUrl = `data:image/jpeg;base64,${imageBase64}`;
+          setVehicleData(prev => ({...prev, imageUrls: [...(prev.imageUrls || []), newImageUrl]}));
+          addToast('KI-Bild erfolgreich generiert und hinzugefügt.', 'success');
       } catch(e) {
           const errorMessage = e instanceof Error ? `Fehler bei KI-Bildgenerierung: ${e.message}`: 'Unbekannter Fehler';
           setError(errorMessage);
@@ -132,15 +139,42 @@ const AddVehicleModal: React.FC<AddVehicleModalProps> = ({ vehicleToEdit }) => {
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (e.target.files && e.target.files[0]) {
-          const reader = new FileReader();
-          reader.onload = (event) => {
-              if (event.target?.result) {
-                  setVehicleData(prev => ({ ...prev, imageUrl: event.target!.result as string }));
-              }
-          };
-          reader.readAsDataURL(e.target.files[0]);
+      if (e.target.files) {
+          const files = Array.from(e.target.files);
+          const currentImageCount = vehicleData.imageUrls?.length || 0;
+          const remainingSlots = 12 - currentImageCount;
+
+          if (files.length > remainingSlots) {
+              addToast(`Sie können nur noch ${remainingSlots} Bilder hochladen. Es wurden die ersten ${remainingSlots} Bilder ausgewählt.`, 'error');
+              files.splice(remainingSlots);
+          }
+
+          files.forEach(file => {
+              const reader = new FileReader();
+              reader.onload = (event) => {
+                  if (event.target?.result) {
+                      setVehicleData(prev => ({ ...prev, imageUrls: [...(prev.imageUrls || []), event.target.result as string] }));
+                  }
+              };
+              reader.readAsDataURL(file);
+          });
+          // Reset file input to allow selecting same files again if needed
+          e.target.value = '';
       }
+  };
+
+  const handleRemoveImage = (indexToRemove: number) => {
+      setVehicleData(prev => ({ ...prev, imageUrls: (prev.imageUrls || []).filter((_, index) => index !== indexToRemove) }));
+  };
+
+  const handleImageDragSort = () => {
+      if (dragItem.current === null || dragOverItem.current === null) return;
+      const newImageUrls = [...(vehicleData.imageUrls || [])];
+      const draggedImage = newImageUrls.splice(dragItem.current, 1)[0];
+      newImageUrls.splice(dragOverItem.current, 0, draggedImage);
+      dragItem.current = null;
+      dragOverItem.current = null;
+      setVehicleData(prev => ({ ...prev, imageUrls: newImageUrls }));
   };
   
   const handleFileAnalysis = async (file: File, type: 'registration' | 'screenshot') => {
@@ -237,8 +271,9 @@ const AddVehicleModal: React.FC<AddVehicleModalProps> = ({ vehicleToEdit }) => {
                         />
                         <ImportButton label={UI_STRINGS.AUTOSCOUT_IMPORT} isLoading={false} onClick={() => addToast('AutoScout24 Import-Simulation', 'info')} />
                     </div>
-                    <input type="file" accept="image/*" ref={registrationCardInputRef} onChange={(e) => e.target.files && handleFileAnalysis(e.target.files[0], 'registration')} className="hidden" />
-                    <input type="file" accept="image/*" ref={screenshotInputRef} onChange={(e) => e.target.files && handleFileAnalysis(e.target.files[0], 'screenshot')} className="hidden" />
+                    {/* FIX: Added a check to ensure a file is selected before calling handleFileAnalysis to prevent passing undefined. */}
+                    <input type="file" accept="image/*" ref={registrationCardInputRef} onChange={(e) => e.target.files && e.target.files.length > 0 && handleFileAnalysis(e.target.files[0], 'registration')} className="hidden" />
+                    <input type="file" accept="image/*" ref={screenshotInputRef} onChange={(e) => e.target.files && e.target.files.length > 0 && handleFileAnalysis(e.target.files[0], 'screenshot')} className="hidden" />
                 </div>
 
                 <div className="space-y-4">
@@ -265,7 +300,7 @@ const AddVehicleModal: React.FC<AddVehicleModalProps> = ({ vehicleToEdit }) => {
                     </FormField>
                     <div className="grid grid-cols-2 gap-4">
                         <FormField label={UI_STRINGS.YEAR}><Input type="number" name="year" value={vehicleData.year} onChange={handleChange} /></FormField>
-                        <FormField label={UI_STRINGS.COLOR}><Input type="text" name="color" value={vehicleData.color} onChange={handleChange} /></FormField>
+                        <FormField label="1. Inverkehrsetzung"><Input type="text" name="firstRegistration" value={vehicleData.firstRegistration} onChange={handleChange} placeholder="z.B. 03.2022" /></FormField>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                         <FormField label={UI_STRINGS.PRICE_OPTIONAL}><Input type="number" name="price" value={vehicleData.price} onChange={handleChange} /></FormField>
@@ -283,28 +318,61 @@ const AddVehicleModal: React.FC<AddVehicleModalProps> = ({ vehicleToEdit }) => {
                             </Select>
                         </FormField>
                     </div>
-                    <FormField label="Status">
-                        <Select name="status" value={vehicleData.status} onChange={handleChange}>
-                            <option value="Verfügbar">Verfügbar</option>
-                            <option value="Reserviert">Reserviert</option>
-                            <option value="Verkauft">Verkauft</option>
-                        </Select>
-                    </FormField>
+                    <div className="grid grid-cols-2 gap-4">
+                        <FormField label={UI_STRINGS.COLOR}><Input type="text" name="color" value={vehicleData.color} onChange={handleChange} /></FormField>
+                        <FormField label="Status">
+                            <Select name="status" value={vehicleData.status} onChange={handleChange}>
+                                <option value="Verfügbar">Verfügbar</option>
+                                <option value="Reserviert">Reserviert</option>
+                                <option value="Verkauft">Verkauft</option>
+                            </Select>
+                        </FormField>
+                    </div>
                 </div>
                 
                 <div className="space-y-4">
-                    <FormField label={UI_STRINGS.VEHICLE_IMAGE}>
+                    <FormField label={`${UI_STRINGS.VEHICLE_IMAGE} (${vehicleData.imageUrls?.length || 0}/12)`}>
                         <div className="w-full aspect-video bg-secondary rounded-lg flex items-center justify-center overflow-hidden border">
-                            {vehicleData.imageUrl ? <img src={vehicleData.imageUrl} alt="Vorschau" className="w-full h-full object-cover"/> : <PhotoIcon className="w-12 h-12 text-gray-400" />}
+                            {vehicleData.imageUrls && vehicleData.imageUrls.length > 0 ? <img src={vehicleData.imageUrls[0]} alt="Vorschau" className="w-full h-full object-cover"/> : <PhotoIcon className="w-12 h-12 text-gray-400" />}
                         </div>
-                        <div className="grid grid-cols-2 gap-2 mt-2">
-                            <Button type="button" variant="secondary" onClick={() => fileInputRef.current?.click()} className="flex items-center justify-center gap-1.5 font-semibold"><ArrowUpTrayIcon className="w-4 h-4" /> {UI_STRINGS.UPLOAD_IMAGE}</Button>
-                            <input type="file" ref={fileInputRef} onChange={handleImageUpload} className="hidden" accept="image/*" />
-                            <Button type="button" variant="secondary" onClick={handleAIGenerateImage} disabled={isLoading.image} className="font-semibold text-blue-600 bg-blue-100 hover:bg-blue-200 flex items-center justify-center gap-1.5 disabled:opacity-60">
+                        <div className="grid grid-cols-4 gap-2 mt-2">
+                            {(vehicleData.imageUrls || []).map((url, index) => (
+                                <div
+                                    key={url}
+                                    className="relative group aspect-square cursor-grab"
+                                    draggable
+                                    onDragStart={() => dragItem.current = index}
+                                    onDragEnter={() => dragOverItem.current = index}
+                                    onDragEnd={handleImageDragSort}
+                                    onDragOver={(e) => e.preventDefault()}
+                                >
+                                    <img src={url} alt={`Fahrzeugbild ${index + 1}`} className="w-full h-full object-cover rounded-md border"/>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRemoveImage(index)}
+                                        className="absolute top-1 right-1 bg-black/50 text-white rounded-full p-0.5 hover:bg-red-500 transition-colors"
+                                        aria-label={`Bild ${index + 1} entfernen`}
+                                    >
+                                        <XMarkIcon className="w-3 h-3"/>
+                                    </button>
+                                </div>
+                            ))}
+                             {(vehicleData.imageUrls?.length || 0) < 12 && (
+                                <button
+                                    type="button"
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className="aspect-square bg-secondary rounded-lg flex flex-col items-center justify-center text-text-secondary hover:bg-gray-200/80 transition-colors border border-dashed"
+                                >
+                                    <ArrowUpTrayIcon className="w-6 h-6"/>
+                                    <span className="text-xs mt-1">Hochladen</span>
+                                </button>
+                            )}
+                        </div>
+                        <input type="file" ref={fileInputRef} onChange={handleImageUpload} className="hidden" accept="image/*" multiple />
+                         <Button type="button" variant="secondary" onClick={handleAIGenerateImage} disabled={isLoading.image || (vehicleData.imageUrls?.length || 0) >= 12} className="w-full mt-2 font-semibold text-blue-600 bg-blue-100 hover:bg-blue-200 flex items-center justify-center gap-1.5 disabled:opacity-60">
                             <SparklesIcon className={`w-4 h-4 ${isLoading.image ? 'animate-spin' : ''}`} />
                             {isLoading.image ? UI_STRINGS.GENERATING_IMAGE : UI_STRINGS.GENERATE_AI_IMAGE}
-                            </Button>
-                        </div>
+                        </Button>
                     </FormField>
                     
                     <FormField label={UI_STRINGS.TITLE}>

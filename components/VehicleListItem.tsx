@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { type Vehicle } from '../types';
-import { MoreHorizontalIcon, TrashIcon } from './Icon';
+import { MoreHorizontalIcon, TrashIcon, PhotoIcon } from './Icon';
 import SalesStrategyModal from './SalesStrategyModal';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/DropdownMenu';
 import { Button } from './ui/Button';
@@ -45,7 +45,13 @@ const VehicleListItem: React.FC<VehicleListItemProps> = ({ vehicle, onView, onEd
                 aria-label={`Details for ${vehicle.title}`}
             >
                 <div className="col-span-1">
-                    <img src={vehicle.imageUrl} alt={`${vehicle.make} ${vehicle.model}`} className="w-full h-12 object-cover rounded-md" />
+                    {vehicle.imageUrls && vehicle.imageUrls.length > 0 ? (
+                        <img src={vehicle.imageUrls[0]} alt={`${vehicle.make} ${vehicle.model}`} className="w-full h-12 object-cover rounded-md" />
+                    ) : (
+                        <div className="w-full h-12 bg-secondary flex items-center justify-center rounded-md">
+                            <PhotoIcon className="w-6 h-6 text-gray-400" />
+                        </div>
+                    )}
                 </div>
                 <div className="col-span-3">
                     <div>

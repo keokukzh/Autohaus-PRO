@@ -3,6 +3,7 @@ import { type MarketListing } from '../types';
 import { TagIcon, PaperAirplaneIcon, CheckCircleIcon } from './Icon';
 import { Label } from './ui/Label';
 import { Input } from './ui/Input';
+import { useAppContext } from '../context/AppContext';
 
 interface PurchaseInquiryModalProps {
   isOpen: boolean;
@@ -11,6 +12,7 @@ interface PurchaseInquiryModalProps {
 }
 
 const PurchaseInquiryModal: React.FC<PurchaseInquiryModalProps> = ({ isOpen, onClose, vehicle }) => {
+  const { addConversation } = useAppContext();
   const [isAnimatingOut, setIsAnimatingOut] = useState(false);
   const [offerPrice, setOfferPrice] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -33,13 +35,34 @@ const PurchaseInquiryModal: React.FC<PurchaseInquiryModalProps> = ({ isOpen, onC
   };
 
   const handleSendInquiry = () => {
+    if (!vehicle) return;
     setIsSending(true);
+    
+    const now = new Date().toISOString();
+    const messageText = `Sehr geehrte/r Verkäufer/in, ich bin an Ihrem ${vehicle.title} interessiert und möchte Ihnen ein Angebot von CHF ${Number(offerPrice).toLocaleString('de-CH')} unterbreiten.`;
+    
+    addConversation({
+        vehicleId: vehicle.id,
+        vehicleTitle: vehicle.title,
+        vehicleImageUrl: vehicle.imageUrl,
+        contactName: `${vehicle.platform} Verkäufer`,
+        type: 'offer',
+        lastMessageTimestamp: now,
+        isRead: true,
+        messages: [{
+            conversationId: '', // will be set in context
+            id: '', // will be set in context
+            sender: 'user',
+            text: messageText,
+            timestamp: now,
+        }],
+    });
+    
     // Simulate API call
     setTimeout(() => {
-      console.log(`Inquiry sent for ${vehicle?.title} with offer CHF ${offerPrice}`);
       setIsSending(false);
       setIsSent(true);
-    }, 1500);
+    }, 1000);
   };
 
   if (!isOpen || !vehicle) return null;
@@ -63,7 +86,7 @@ const PurchaseInquiryModal: React.FC<PurchaseInquiryModalProps> = ({ isOpen, onC
             <div className="text-center">
               <CheckCircleIcon className="w-16 h-16 text-green-500 mx-auto mb-4" />
               <h3 className="text-lg font-semibold text-text-primary">Anfrage erfolgreich gesendet!</h3>
-              <p className="text-text-secondary mt-2">Der Anbieter wurde über Ihr Angebot von <span className="font-bold">CHF {Number(offerPrice).toLocaleString('de-CH')}</span> informiert und wird sich bald bei Ihnen melden.</p>
+              <p className="text-text-secondary mt-2">Ihre Anfrage für <span className="font-bold">CHF {Number(offerPrice).toLocaleString('de-CH')}</span> wurde gesendet und ist nun in Ihrem Postausgang sichtbar.</p>
               <button
                 onClick={handleClose}
                 className="mt-6 w-full px-6 py-2.5 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-colors"

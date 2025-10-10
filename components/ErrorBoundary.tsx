@@ -25,9 +25,12 @@ const FallbackUI: React.FC<{ onReset: () => void }> = ({ onReset }) => (
     </div>
 );
 
-// FIX: Changed the class to extend `React.Component` directly. This resolves the issue where `setState` and `props` were not found on the class instance, by ensuring it's correctly recognized as a React component.
 class ErrorBoundary extends React.Component<Props, State> {
-  state: State = { hasError: false };
+  // FIX: Initialize state in the constructor to make `this.state`, `this.props`, and `this.setState` available in the component.
+  constructor(props: Props) {
+    super(props);
+    this.state = { hasError: false };
+  }
 
   static getDerivedStateFromError(_: Error): State {
     // Update state so the next render will show the fallback UI.

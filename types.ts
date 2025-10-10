@@ -21,7 +21,7 @@ export interface Vehicle {
   mileage: number;
   fuelType: 'Benzin' | 'Diesel' | 'Hybrid' | 'Elektro';
   transmission: 'Automatik' | 'Manuell';
-  imageUrl: string;
+  imageUrls: string[];
   title: string;
   description: string;
   status: 'Verfügbar' | 'Reserviert' | 'Verkauft';
@@ -93,4 +93,24 @@ export interface ImportedVehiclePreview extends Partial<Vehicle> {
   imageObjectURL?: string;
   isSelected: boolean;
   isProcessed: boolean;
+}
+
+export interface Message {
+  id: string;
+  conversationId: string;
+  sender: 'user' | 'customer';
+  text: string;
+  timestamp: string; // ISO string
+}
+
+export interface Conversation {
+  id: string;
+  vehicleId: string;
+  vehicleTitle: string;
+  vehicleImageUrl: string;
+  contactName: string;
+  type: 'inquiry' | 'offer'; // inquiry from customer, offer from us
+  lastMessageTimestamp: string;
+  isRead: boolean;
+  messages: Message[];
 }

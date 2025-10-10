@@ -132,10 +132,21 @@ export const extractVehicleDataFromScreenshot = async (base64data: string, mimeT
 
 export const getMarketDataWithGoogleSearch = async (query: Record<string, string>): Promise<{ listings: MarketListing[], sources: SearchSource[] }> => {
     const filteredQuery = Object.entries(query).filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`).join(', ');
-    const prompt = `Finde aktuelle online Inserate für folgendes Fahrzeug in der Schweiz: ${filteredQuery}. 
-    Erstelle eine Liste von mindestens 5, maximal 10 gefundenen Angeboten.
-    Gib das Resultat als JSON-Array zurück. Jedes Objekt soll folgende Felder haben: id (string, eindeutiger Wert), platform (string, z.B. "autoscout24.ch"), title (string), url (string), imageUrl (string), year (number), mileage (number), fuelType (string), transmission (string), price (number).
-    Verwende keine Platzhalter. Gib nur das JSON-Array zurück.`;
+    const prompt = `Finde aktuelle online Inserate für folgendes Fahrzeug in der Schweiz: ${filteredQuery}.
+Formatiere die gefundenen Angebote als JSON-Array. Jedes Objekt im Array sollte die folgenden Felder enthalten:
+- "platform": Die Webseite, auf der das Angebot gefunden wurde (z.B. "autoscout24.ch").
+- "title": Der Titel des Inserats.
+- "url": Der direkte Link zum Inserat.
+- "year": Das Baujahr als Zahl.
+- "mileage": Der Kilometerstand als Zahl.
+- "price": Der Preis als Zahl.
+- "fuelType": Die Treibstoffart (falls verfügbar).
+- "transmission": Die Getriebeart (falls verfügbar).
+- "imageUrl": Ein Link zum Fahrzeugbild (falls verfügbar).
+- "id": Eine von dir generierte, eindeutige ID für diesen Eintrag (z.B. eine Zufallszeichenfolge).
+
+Wenn du keine passenden Angebote findest, gib einfach ein leeres Array zurück: [].
+Formatiere deine gesamte Antwort ausschließlich als JSON.`;
     
     const response = await ai.models.generateContent({
         model: "gemini-2.5-flash",
@@ -214,6 +225,67 @@ export const generateSocialImage = async (base64data: string, mimeType: string, 
         return imageContent.inlineData.data;
     }
     throw new Error("Konnte kein Bild von der KI generieren.");
+};
+
+export const generateSocialVideo = async (
+    base64data: string, 
+    mimeType: string, 
+    prompt: string,
+    onProgress: (status: string) => void
+): Promise<string> => { // Returns object URL
+    onProgress('Starte Video-Generierung... Dieser Prozess ist rechenintensiv.');
+    
+    let operation = await ai.models.generateVideos({
+      model: 'veo-2.0-generate-001',
+      prompt: prompt,
+      image: {
+        imageBytes: base64data,
+        mimeType: mimeType,
+      },
+      config: {
+        numberOfVideos: 1
+      }
+    });
+
+    onProgress('Die KI komponiert Ihr Video. Dies kann einige Minuten dauern...');
+
+    const reassuringMessages = [
+        'Analysiere Bildinhalte und Prompt...',
+        'Erstelle ein visuelles Storyboard...',
+        'Rendere die ersten Frames des Videos...',
+        'Füge dynamische Bewegungen hinzu...',
+        'Optimiere die visuellen Effekte...',
+        'Fast fertig, der letzte Schliff wird angelegt...',
+    ];
+    let messageIndex = 0;
+
+    while (!operation.done) {
+      onProgress(reassuringMessages[messageIndex % reassuringMessages.length]);
+      messageIndex++;
+      await new Promise(resolve => setTimeout(resolve, 10000)); // Poll every 10 seconds
+      operation = await ai.operations.getVideosOperation({operation: operation});
+    }
+    
+    onProgress('Video erfolgreich generiert!');
+
+    const downloadLink = operation.response?.generatedVideos?.[0]?.video?.uri;
+    if (!downloadLink) {
+        throw new Error("Konnte kein Video von der KI generieren.");
+    }
+    
+    onProgress('Lade finales Video herunter...');
+
+    // In a real app with a backend, this fetch should happen on the server
+    // to protect the API key. For this client-only setup, we assume the key is available.
+    const response = await fetch(`${downloadLink}&key=${process.env.API_KEY}`);
+    if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Fehler beim Herunterladen des generierten Videos: ${errorText}`);
+    }
+    const videoBlob = await response.blob();
+    const videoObjectURL = URL.createObjectURL(videoBlob);
+    
+    return videoObjectURL;
 };
 
 

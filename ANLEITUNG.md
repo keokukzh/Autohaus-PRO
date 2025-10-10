@@ -1,54 +1,82 @@
 # Anleitung: Autohandel-PRO lokal ausführen
 
-Diese Anleitung beschreibt, wie Sie die Anwendung mit Docker und Visual Studio Code schnell und einfach auf Ihrem lokalen Rechner starten können.
+Diese Anleitung beschreibt, wie Sie die Anwendung **Autohandel-PRO** schnell und einfach auf Ihrem lokalen Rechner starten können. Die Anwendung besteht nun aus einem Frontend- und einem Backend-Dienst, die beide von Docker verwaltet werden.
 
 ## 1. Voraussetzungen
 
-Stellen Sie sicher, dass die folgende Software auf Ihrem System installiert ist:
+Stellen Sie sicher, dass die folgende Software auf Ihrem System installiert und gestartet ist:
 
-1.  **Docker Desktop:** Unverzichtbar für die Ausführung der Anwendung in einem Container. [Download für Windows/Mac/Linux](https://www.docker.com/products/docker-desktop/).
-2.  **Visual Studio Code:** Der empfohlene Code-Editor. [Download](https://code.visualstudio.com/).
-3.  **VS Code Extension: Dev Containers** (empfohlen): Erleichtert die Arbeit mit Docker in VS Code erheblich. Sie können sie direkt in VS Code unter "Extensions" (Ctrl+Shift+X) installieren. Suchen Sie nach `ms-vscode-remote.remote-containers`.
+1.  **Docker Desktop:** Unverzichtbar für die Ausführung der Anwendung.
+    -   [Download für Windows/Mac/Linux](https://www.docker.com/products/docker-desktop/)
+2.  **Git:** Zum Herunterladen des Projekts.
+    -   [Download](https://git-scm.com/)
 
-## 2. Einrichtung
+## 2. Einrichtung & Start
 
-### Schritt 1: API-Schlüssel konfigurieren
+### Methode 1: Der einfache Weg (für Windows-Benutzer)
 
-Die KI-Funktionen der Anwendung benötigen einen Google Gemini API Key.
+Diese Methode automatisiert den gesamten Prozess.
 
-1.  **`.env.example`-Datei kopieren:** Erstellen Sie eine Kopie der Datei `.env.example` im Hauptverzeichnis des Projekts und benennen Sie sie in `.env` um.
-2.  **API-Schlüssel eintragen:** Öffnen Sie die neue `.env`-Datei und fügen Sie Ihren Gemini API Key ein. Die Datei sollte danach so aussehen:
-
-    ```
-    API_KEY=DEIN_PERSOENLICHER_API_KEY
-    ```
-    > **WICHTIG:** Die `.env`-Datei ist in der `.gitignore` eingetragen und wird niemals in ein Git-Repository hochgeladen. Behandeln Sie Ihren API-Schlüssel wie ein Passwort.
-
-### Schritt 2: Anwendung mit Docker starten
-
-Der einfachste Weg, die Anwendung zu starten, ist über die Kommandozeile.
-
-1.  **Terminal in VS Code öffnen:** Öffnen Sie das Projektverzeichnis in VS Code und dann ein neues Terminal (`Terminal` > `New Terminal` oder `Ctrl+Shift+`).
-2.  **Docker Container bauen und starten:** Führen Sie den folgenden Befehl im Terminal aus:
-
+1.  **Projekt herunterladen:** Öffnen Sie eine Kommandozeile (z.B. PowerShell) und führen Sie aus:
     ```bash
-    docker-compose up --build
+    git clone https://github.com/beispiel/autohandel-pro.git
+    cd autohandel-pro
     ```
-    - `docker-compose up`: Startet die in der `docker-compose.yml`-Datei definierten Dienste.
-    - `--build`: Erzwingt den Neuaufbau des Docker-Images. Dies ist wichtig, wenn Sie Änderungen am `Dockerfile` oder den Abhängigkeiten vorgenommen haben.
 
-    Docker wird nun das Image erstellen, alle notwendigen Werkzeuge installieren und einen Webserver starten. Das kann beim ersten Mal einige Minuten dauern.
+2.  **Skript ausführen:** Doppelklicken Sie im Projektordner einfach auf die Datei `start.bat`.
 
-3.  **Anwendung im Browser öffnen:** Sobald der Prozess abgeschlossen ist und das Terminal eine Meldung wie `Listening on http://...:3000` anzeigt, können Sie die Anwendung in Ihrem Webbrowser öffnen:
+    **Was passiert jetzt?**
+    -   Das Skript prüft, ob Docker läuft.
+    -   Es fragt Sie nach Ihrem Google Gemini API-Schlüssel, falls dieser noch nicht konfiguriert ist.
+    -   Es baut die Docker-Container für Frontend und Backend.
+    -   Es initialisiert die Backend-Datenbank.
+    -   Es startet die gesamte Anwendung.
 
+3.  **Anwendung im Browser öffnen:** Sobald die Server laufen, öffnen Sie Ihren Browser unter:
     **[http://localhost:3000](http://localhost:3000)**
 
-## 3. Entwicklung mit Live-Reload
+### Methode 2: Manuelle Einrichtung (für macOS, Linux & Fortgeschrittene)
 
-Dank der Konfiguration in `docker-compose.yml` wird Ihr lokaler Projektordner direkt in den laufenden Container eingebunden (`volumes`). Das bedeutet:
+1.  **Projekt herunterladen:**
+    ```bash
+    git clone https://github.com/beispiel/autohandel-pro.git
+    cd autohandel-pro
+    ```
 
--   Jede Änderung, die Sie an den `.tsx`, `.html` oder anderen Projektdateien speichern, wird **sofort in der Browser-Ansicht sichtbar**, ohne dass Sie den Docker-Container neu starten müssen.
+2.  **API-Schlüssel konfigurieren:**
+    -   Kopieren Sie die Datei `.env.example` und benennen Sie sie in `.env` um.
+    -   Öffnen Sie die neue `.env`-Datei und fügen Sie Ihren Gemini API Key ein.
+      ```
+      API_KEY=DEIN_PERSOENLICHER_API_KEY
+      ```
 
-## 4. Anhalten der Anwendung
+3.  **Docker-Images erstellen:**
+    ```bash
+    docker-compose build
+    ```
 
-Um die Anwendung zu stoppen, wechseln Sie zurück zum Terminal in VS Code und drücken Sie `Ctrl+C`.
+4.  **Datenbank initialisieren (WICHTIG):** Führen Sie diesen Befehl aus, um das Datenbankschema zu erstellen.
+    ```bash
+    docker-compose run --rm backend npx prisma migrate dev --name init
+    ```
+
+5.  **Anwendung starten:**
+    ```bash
+    docker-compose up
+    ```
+
+6.  **Anwendung im Browser öffnen:**
+    **[http://localhost:3000](http://localhost:3000)**
+
+## 3. Entwicklung & Anhalten
+
+-   **Live-Reload:** Dank der Docker-Konfiguration werden Code-Änderungen im Frontend und Backend sofort nach dem Speichern übernommen.
+-   **Anwendung stoppen:** Um die Anwendung zu beenden, wechseln Sie zurück zum Terminal, in dem `docker-compose` läuft, und drücken Sie `Ctrl+C`.
+
+## 4. Fehlerbehebung (Troubleshooting)
+
+-   **Fehler: "Port is already allocated"**
+    -   **Lösung:** Öffnen Sie die `docker-compose.yml`-Datei und ändern Sie die Ports (z.B. `"3000:3000"` zu `"3001:3000"` und `"3001:3001"` zu `"3002:3001"`).
+
+-   **Fehler: "API Key not valid" oder ähnliche KI-Fehler**
+    -   **Lösung:** Überprüfen Sie die `.env`-Datei und starten Sie die Docker-Container neu (`Ctrl+C` und `docker-compose up`).

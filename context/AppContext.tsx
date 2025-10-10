@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useState, useMemo, ReactNode, useEffect } from 'react';
-import { type Vehicle, type Filters, type Stats, type VehicleDocument } from '../types';
-import { MOCK_VEHICLES } from '../constants';
+import { type Vehicle, type Filters, type Stats, type VehicleDocument, type Conversation, type Message } from '../types';
+import { MOCK_VEHICLES, MOCK_CONVERSATIONS } from '../constants';
 
 const LOCAL_STORAGE_KEY_VEHICLES = 'autohandel_vehicles';
+const LOCAL_STORAGE_KEY_CONVERSATIONS = 'autohandel_conversations';
 const LOCAL_STORAGE_KEY_BRANDING = 'autohandel_branding';
 const DEFAULT_THEME_COLOR = '#007aff';
 
@@ -30,6 +31,10 @@ interface AppContextType {
   setBranding: (settings: Partial<BrandingSettings>) => void;
   addDocumentToVehicle: (vehicleId: string, document: VehicleDocument) => void;
   deleteDocumentFromVehicle: (vehicleId: string, documentId: string) => void;
+  conversations: Conversation[];
+  addConversation: (conversation: Omit<Conversation, 'id'>) => void;
+  addMessageToConversation: (conversationId: string, message: Omit<Message, 'id' | 'conversationId'>) => void;
+  markConversationAsRead: (conversationId: string) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -40,6 +45,7 @@ const hexToRgb = (hex: string): string => {
 };
 
 const applyTheme = (color: string) => {
+    // FIX: The `rgb` variable was used without being defined.
     const rgb = hexToRgb(color);
     document.documentElement.style.setProperty('--color-primary-rgb', rgb);
 };
@@ -47,6 +53,7 @@ const applyTheme = (color: string) => {
 export const AppContextProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [branding, setBrandingState] = useState<BrandingSettings>({
       customLogo: null,
@@ -54,21 +61,14 @@ export const AppContextProvider: React.FC<{ children: ReactNode }> = ({ children
   });
 
   useEffect(() => {
-    // Load vehicles
+    // Load data
     try {
         const storedVehicles = localStorage.getItem(LOCAL_STORAGE_KEY_VEHICLES);
-        if (storedVehicles) {
-            setVehicles(JSON.parse(storedVehicles));
-        } else {
-            setVehicles(MOCK_VEHICLES); // First time load
-        }
-    } catch (error) {
-        console.error("Could not load vehicles from local storage", error);
-        setVehicles(MOCK_VEHICLES);
-    }
+        setVehicles(storedVehicles ? JSON.parse(storedVehicles) : MOCK_VEHICLES);
+        
+        const storedConversations = localStorage.getItem(LOCAL_STORAGE_KEY_CONVERSATIONS);
+        setConversations(storedConversations ? JSON.parse(storedConversations) : MOCK_CONVERSATIONS);
 
-    // Load branding
-     try {
         const storedBranding = localStorage.getItem(LOCAL_STORAGE_KEY_BRANDING);
         if (storedBranding) {
             const parsedBranding = JSON.parse(storedBranding);
@@ -78,10 +78,11 @@ export const AppContextProvider: React.FC<{ children: ReactNode }> = ({ children
             applyTheme(DEFAULT_THEME_COLOR);
         }
     } catch (error) {
-        console.error("Could not load branding from local storage", error);
+        console.error("Could not load data from local storage", error);
+        setVehicles(MOCK_VEHICLES);
+        setConversations(MOCK_CONVERSATIONS);
         applyTheme(DEFAULT_THEME_COLOR);
     }
-
 
     setIsLoading(false);
   }, []);
@@ -97,10 +98,13 @@ export const AppContextProvider: React.FC<{ children: ReactNode }> = ({ children
       });
   };
 
-  const updateAndStoreVehicles = (newVehicles: Vehicle[]) => {
-      setVehicles(newVehicles);
-      localStorage.setItem(LOCAL_STORAGE_KEY_VEHICLES, JSON.stringify(newVehicles));
+  const updateAndStore = <T,>(key: string, data: T[], setter: React.Dispatch<React.SetStateAction<T[]>>) => {
+      setter(data);
+      localStorage.setItem(key, JSON.stringify(data));
   };
+  
+  const updateAndStoreVehicles = (newVehicles: Vehicle[]) => updateAndStore(LOCAL_STORAGE_KEY_VEHICLES, newVehicles, setVehicles);
+  const updateAndStoreConversations = (newConversations: Conversation[]) => updateAndStore(LOCAL_STORAGE_KEY_CONVERSATIONS, newConversations, setConversations);
 
   const addVehicle = (vehicleData: Omit<Vehicle, 'id'>) => {
     const newVehicle: Vehicle = {
@@ -147,6 +151,43 @@ export const AppContextProvider: React.FC<{ children: ReactNode }> = ({ children
       });
       updateAndStoreVehicles(newVehicles);
   };
+  
+  const addConversation = (conversationData: Omit<Conversation, 'id'>) => {
+    const newConversation: Conversation = {
+        ...conversationData,
+        id: `conv_${Date.now()}`
+    };
+    updateAndStoreConversations([newConversation, ...conversations]);
+  };
+
+  const addMessageToConversation = (conversationId: string, messageData: Omit<Message, 'id' | 'conversationId'>) => {
+      const newConversations = conversations.map(c => {
+          if (c.id === conversationId) {
+              const newMessage: Message = {
+                  ...messageData,
+                  id: `msg_${Date.now()}`,
+                  conversationId
+              };
+              const updatedMessages = [...c.messages, newMessage];
+              return {
+                  ...c,
+                  messages: updatedMessages,
+                  lastMessageTimestamp: newMessage.timestamp,
+                  isRead: messageData.sender === 'user'
+              };
+          }
+          return c;
+      });
+      updateAndStoreConversations(newConversations.sort((a,b) => new Date(b.lastMessageTimestamp).getTime() - new Date(a.lastMessageTimestamp).getTime()));
+  };
+  
+  const markConversationAsRead = (conversationId: string) => {
+      const newConversations = conversations.map(c => 
+          c.id === conversationId ? { ...c, isRead: true } : c
+      );
+      updateAndStoreConversations(newConversations);
+  };
+
 
   const filteredVehicles = useMemo(() => {
     return vehicles.filter(v => {
@@ -189,6 +230,10 @@ export const AppContextProvider: React.FC<{ children: ReactNode }> = ({ children
     setBranding,
     addDocumentToVehicle,
     deleteDocumentFromVehicle,
+    conversations,
+    addConversation,
+    addMessageToConversation,
+    markConversationAsRead,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

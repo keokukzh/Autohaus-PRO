@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { type Vehicle } from '../types';
-import { LightBulbIcon, MegaphoneIcon, ClipboardDocumentListIcon, MoreHorizontalIcon, TrashIcon } from './Icon';
+import { LightBulbIcon, MegaphoneIcon, ClipboardDocumentListIcon, MoreHorizontalIcon, TrashIcon, PhotoIcon } from './Icon';
 import SalesStrategyModal from './SalesStrategyModal';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/DropdownMenu';
 import { Button } from './ui/Button';
@@ -40,7 +40,13 @@ const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle, onView, onEdit, onDe
                 aria-label={`Details for ${vehicle.title}`}
             >
                 <div className="relative">
-                    <img src={vehicle.imageUrl} alt={`${vehicle.make} ${vehicle.model}`} className="w-full h-48 object-cover" />
+                    {vehicle.imageUrls && vehicle.imageUrls.length > 0 ? (
+                        <img src={vehicle.imageUrls[0]} alt={`${vehicle.make} ${vehicle.model}`} className="w-full h-48 object-cover" />
+                    ) : (
+                        <div className="w-full h-48 bg-secondary flex items-center justify-center">
+                            <PhotoIcon className="w-16 h-16 text-gray-400" />
+                        </div>
+                    )}
                     <span className={`absolute top-3 right-3 text-xs font-bold px-2.5 py-1 rounded-full ${getStatusChipColor(vehicle.status)}`}>
                         {vehicle.status}
                     </span>

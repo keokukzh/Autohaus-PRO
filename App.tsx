@@ -16,8 +16,9 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from './components/ToastProvider';
 import { Dialog } from './components/ui/Dialog';
 import AnalyticsDashboard from './components/AnalyticsDashboard';
+import Inbox from './Inbox';
 
-type Page = 'dashboard' | 'price-check' | 'buy' | 'analytics';
+type Page = 'dashboard' | 'price-check' | 'buy' | 'analytics' | 'inbox';
 
 const MainApp: React.FC = () => {
   const [currentPage, setCurrentPage] = useState<Page>('dashboard');
@@ -89,6 +90,8 @@ const MainApp: React.FC = () => {
         return <VehiclePurchase />;
       case 'analytics':
         return <AnalyticsDashboard onNavigateBack={() => setCurrentPage('dashboard')} />;
+      case 'inbox':
+        return <Inbox />;
       case 'dashboard':
       default:
         return <Dashboard 
